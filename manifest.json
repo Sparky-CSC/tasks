@@ -1,0 +1,25 @@
+{
+  "name": "Theatre Task Board",
+  "short_name": "Theatre Tasks",
+  "description": "Culver-Stockton Theatre department task board",
+  "start_url": "/tasks/",
+  "display": "standalone",
+  "background_color": "#16181C",
+  "theme_color": "#E8A020",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/tasks/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/tasks/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "utilities"]
+}
