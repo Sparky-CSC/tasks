@@ -476,7 +476,7 @@
   </style>
 </head>
 <body>
-  <div class="container">
+  <div id="mainApp" class="container">
     <div class="header">
       <div class="header-left">
         <h1><span class="curtain">▍</span> Theatre To-Do</h1>
@@ -486,6 +486,8 @@
         <button class="dark-mode-toggle" onclick="toggleDarkMode()" title="Toggle light/dark mode" id="darkModeBtn">☀️</button>
         <div class="user-info" id="userInfo" style="display:none;">
           <button class="btn btn-small" id="manageUsersBtn" onclick="openUsersModal()" style="display:none;font-size:.8rem;padding:5px 10px">👥 Users</button>
+          <span id="userAvatarEmoji" onclick="openAvatarPicker()" title="Change your avatar"
+            style="font-size:1.3rem;cursor:pointer;line-height:1;user-select:none" aria-label="Change avatar">🎭</span>
           <img id="userAvatar" class="user-avatar" alt="User"/>
           <span id="userName"></span>
           <button class="sign-out-btn" onclick="signOut()">Sign Out</button>
@@ -858,57 +860,10 @@ const BOOTSTRAP_ADMINS = ['myork@culver.edu','hheaton@culver.edu','dlane@culver.
 // Role constants
 const ROLES = { ADMIN:'admin', EDITOR:'editor', USER:'user', GUEST:'guest' };
 
-// ---------- Kiosk mode ----------
-// The TaskKiosk tablet app opens this page with ?kiosk=1. The flag is remembered, so reloads stay in
-// kiosk mode; ?kiosk=0 turns it off. In kiosk mode receipts go straight to the tablet's built-in
-// print bridge (TaskKiosk, http://127.0.0.1:8765) on an 80 mm printer, with no settings dialog.
-const KIOSK_BRIDGE_URL = 'http://127.0.0.1:8765/print';
-const KIOSK = (()=>{
-  try{
-    const p = new URLSearchParams(location.search);
-    if(p.has('kiosk')) localStorage.setItem('kioskMode', p.get('kiosk')==='0' ? '0' : '1');
-    return localStorage.getItem('kioskMode') === '1';
-  }catch(e){ return false; }
-})();
-function applyKioskPrinterDefaults(){
-  if(!KIOSK) return;
-  let s={}; try{ s=JSON.parse(localStorage.getItem('printerSettings')||'{}'); }catch(e){}
-  s.method = 'bridge';
-  s.bridgeUrl = KIOSK_BRIDGE_URL;
-  if(s.receiptWidth!=='58' && s.receiptWidth!=='80') s.receiptWidth = '80';
-  if(!s.receiptTitle) s.receiptTitle = 'Theatre To-Do List';
-  if(!s.receiptScope) s.receiptScope = 'filtered';
-  localStorage.setItem('printerSettings', JSON.stringify(s));
-}
-applyKioskPrinterDefaults();
-
-// Google's sign-in popup only opens from a tap, and nobody taps a kiosk on a timer. So in kiosk
-// mode a renewal waits for the next tap anywhere on the screen, with a small reminder bar.
-function kioskArmTokenRefresh(message){
-  let bar = document.getElementById('kioskTapBar');
-  if(!bar){
-    bar = document.createElement('div');
-    bar.id = 'kioskTapBar';
-    bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:20000;padding:14px;text-align:center;font-weight:600;background:#E0A526;color:#1F2433;font-size:1.05rem';
-    document.body.appendChild(bar);
-  }
-  bar.textContent = '👆 ' + (message || 'Tap anywhere to keep the list up to date');
-  if(window._kioskTapArmed) return;
-  window._kioskTapArmed = true;
-  document.addEventListener('pointerdown', ()=>{
-    window._kioskTapArmed = false;
-    if(!tokenClient) return;
-    const hint = localStorage.getItem('loginHint') || '';
-    tokenClient.requestAccessToken({ prompt: '', login_hint: hint || undefined });
-  }, { capture:true, once:true });
-}
-function kioskClearTapBar(){
-  const bar = document.getElementById('kioskTapBar');
-  if(bar) bar.remove();
-}
-
 // Users list loaded from the "Users" sheet tab
-let usersList = [];   // [{email, name, role, addedBy, dateAdded}]
+let usersList = [];   // [{email, name, role, addedBy, dateAdded, schoolYear, avatar}]
+let usersSortKey = 'name';   // 'name' | 'email' | 'role' | 'year'
+let usersSortDir = 1;        // 1=asc, -1=desc
 
 let tokenClient;
 let accessToken = null;
@@ -986,7 +941,6 @@ function tryStartAuthFlow(){
   const loginHint = localStorage.getItem('loginHint') || '';
 
   if(remembered){
-    if(KIOSK){ kioskArmTokenRefresh('Tap anywhere to load the to-do list'); return; }
     tokenClient.requestAccessToken({ prompt: '', login_hint: loginHint || undefined });
     return;
   }
@@ -1032,7 +986,6 @@ function onTokenResponse(rsp){
     return;
   }
   accessToken = rsp.access_token;
-  kioskClearTapBar();
   scheduleTokenRefresh(45*60*1000);
   onSignInSuccess();
 }
@@ -1043,7 +996,6 @@ function scheduleTokenRefresh(ms){
   if(!remembered) return;
   const hint = localStorage.getItem('loginHint') || '';
   refreshTimer = setTimeout(() => {
-    if(KIOSK){ kioskArmTokenRefresh(); return; }
     tokenClient.requestAccessToken({ prompt: '', login_hint: hint || undefined });
   }, ms);
 }
@@ -1091,6 +1043,7 @@ function onSignInSuccess(){
       // Load users list from sheet, resolve role
       await loadUsersSheet();
       resolveCurrentRole(data.email);
+      updateHeaderAvatar();
 
       // header UI
       setHeaderUserUI({ name: displayName, email: data.email, picture, isAdmin });
@@ -1163,12 +1116,12 @@ async function loadTasks(){
   todoList.innerHTML = '<div class="loading">Loading tasks...</div>';
   try{
     const response = await gapi.client.sheets.spreadsheets.values.get({
-      spreadsheetId: SHEET_ID, range: 'Untitled!A2:O'
+      spreadsheetId: SHEET_ID, range: 'Untitled!A2:P'
     });
     const rows = response.result.values || [];
     // Sheet columns: A=Task B=Description C=Priority D=DueDate E=DueTime
     //   F=AssignedTo G=Completed H=CompletedBy I=DateCompleted J=Notify
-    //   K=NotificationEmails L=Category M=Comments N=ReminderInterval O=Status
+    //   K=NotificationEmails L=Category M=Comments N=ReminderInterval O=Status P=Workers
     allTasks = rows.map((row,idx)=>({
       id: idx+2,
       task: row[0]||'',
@@ -1185,6 +1138,7 @@ async function loadTasks(){
       comments: row[12]||'',
       reminderInterval: parseInt(row[13])||60,  // minutes, default 60
       status: row[14]||'',                       // '' | 'IN_PROGRESS' | 'COMPLETE'
+      workers: (()=>{ try{ return row[15] ? JSON.parse(row[15]) : []; }catch(e){ return []; } })(),
       createdBy: ''
     })).filter(t=>t.task.trim() && !t.completed);
 
@@ -1340,11 +1294,11 @@ function renderTasks(){
                 ${comments.length>0 ? `<div class="meta-item">💬 ${comments.length} comment(s)</div>`:''}
               </div>
               <div class="todo-actions">
+                <button class="btn btn-small" onclick="event.stopPropagation();showTaskDetail(${t.id})" title="View task details & activity log">👁 Details${t.workers&&t.workers.length>0?` <span style="background:var(--accent);color:#fff;border-radius:9px;padding:1px 5px;font-size:.72rem">${t.workers.length}</span>`:''}</button>
                 ${isEditor ? `<button class="btn btn-small btn-info" onclick="openEditTask(${t.id})">✏️ Edit</button>` : ''}
                 ${isAdmin ? `<button class="btn btn-small btn-danger" onclick="deleteTask(${t.id})">🗑️ Delete</button>` : ''}
                 ${canComplete ? `<button class="btn btn-small ${t.status==='IN_PROGRESS'?'btn-warning':''}" onclick="markInProgress(${t.id})" title="Mark as In Progress">🔄 ${t.status==='IN_PROGRESS'?'In Progress':'Working on it'}</button>` : ''}
                 <button class="btn btn-small" onclick="toggleComments(${t.id})">💬 Comments</button>
-                <button class="btn btn-small" onclick="event.stopPropagation();printSingleTask(${t.id})" title="Print this task as a receipt">🖨️ Print</button>
               </div>
               <div class="comments-section" id="comments-${t.id}" style="display:none;">
                 ${comments.map(c=>`
@@ -1378,10 +1332,21 @@ async function toggleTask(taskId){
   const today=new Date().toISOString().split('T')[0];
   const task=allTasks.find(t=>t.id===taskId);
   try{
+    // Log worker entry in col P
+    const workers = task ? [...(task.workers||[])] : [];
+    const workerName = currentUser?.name || initials;
+    if(!workers.some(w=>w.name===workerName && w.action==='completed')){
+      workers.push({ name:workerName, initials, date:today, action:'completed' });
+    }
     await gapi.client.sheets.spreadsheets.values.update({
       spreadsheetId:SHEET_ID, range:`Untitled!G${taskId}:I${taskId}`, valueInputOption:'RAW',
       resource:{ values:[['TRUE', initials, today]] }
     });
+    await gapi.client.sheets.spreadsheets.values.update({
+      spreadsheetId:SHEET_ID, range:`Untitled!P${taskId}`, valueInputOption:'RAW',
+      resource:{ values:[[JSON.stringify(workers)]] }
+    });
+    if(task){ task.workers = workers; }
     if(task && task.notify && task.notificationEmails) sendNotification(task, initials, today);
     const idx=allTasks.findIndex(t=>t.id===taskId); if(idx!==-1) allTasks.splice(idx,1);
     const item=document.querySelector(`[data-id="${taskId}"]`);
@@ -1394,6 +1359,65 @@ async function toggleTask(taskId){
     const cb=document.querySelector(`[data-id="${taskId}"] .checkbox`); if(cb) cb.checked=false;
   }
 }
+function showTaskDetail(taskId){
+  const task = allTasks.find(t=>t.id===taskId);
+  if(!task) return;
+  const modal = document.getElementById('taskDetailModal');
+  const workers = task.workers || [];
+  let comments=[]; try{ comments=task.comments ? JSON.parse(task.comments) : []; }catch(e){}
+  const dueDisp = task.dueDate ? formatDueDisplay(task.dueDate) : '—';
+  const overdue = isOverdue(task.dueDate);
+
+  // Build workers timeline
+  const workersHtml = workers.length === 0
+    ? `<p style="color:var(--text-dim);font-size:.85rem;margin:8px 0">No one has logged activity on this task yet.</p>`
+    : `<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+        ${workers.map(w=>{
+          const icon = w.action==='completed' ? '✅' : '🔄';
+          const label = w.action==='completed' ? 'completed' : 'worked on it';
+          const avatar = (()=>{
+            const u = usersList.find(u=>u.name===w.name || u.email===w.name);
+            return u?.avatar || '🎭';
+          })();
+          return `<div style="display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;background:var(--surface-inset);border:1px solid var(--border)">
+            <span style="font-size:1.2rem">${avatar}</span>
+            <div>
+              <strong style="font-size:.9rem">${w.name}</strong>
+              <span style="color:var(--text-dim);font-size:.82rem"> ${icon} ${label}</span>
+              <div style="font-size:.78rem;color:var(--text-dim)">${w.date||''}</div>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`;
+
+  document.getElementById('taskDetailTitle').textContent = task.task;
+  document.getElementById('taskDetailBody').innerHTML = `
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+      <span class="badge priority-badge priority-${task.priority.toLowerCase()}">${task.priority}</span>
+      ${task.category ? `<span class="badge category-badge">${task.category}</span>` : ''}
+      ${task.status==='IN_PROGRESS' ? '<span class="badge" style="background:rgba(200,120,32,.2);color:#E09050;border:1px solid rgba(200,120,32,.35)">🔄 In Progress</span>' : ''}
+      ${overdue ? '<span class="badge overdue-badge">⚠️ Overdue</span>' : ''}
+    </div>
+    ${task.description ? `<p style="margin:0 0 12px;color:var(--text-dim);font-size:.9rem">${task.description}</p>` : ''}
+    <div style="display:flex;flex-direction:column;gap:5px;font-size:.88rem;margin-bottom:16px">
+      ${task.assignedTo ? `<div>👥 <strong>Assigned to:</strong> ${task.assignedTo}</div>` : ''}
+      <div>📅 <strong>Due:</strong> ${dueDisp}</div>
+      ${comments.length>0 ? `<div>💬 <strong>${comments.length} comment${comments.length!==1?'s':''}</strong></div>` : ''}
+    </div>
+    <div style="border-top:1px solid var(--border);padding-top:14px">
+      <h4 style="margin:0 0 8px;font-size:.9rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em">
+        👷 Activity Log (${workers.length})
+      </h4>
+      ${workersHtml}
+    </div>
+  `;
+  modal.style.display = 'flex';
+}
+
+function closeTaskDetail(){
+  document.getElementById('taskDetailModal').style.display = 'none';
+}
+
 function sendNotification(task,completedBy,dateCompleted){
   const emails=task.notificationEmails.split(',').map(e=>e.trim());
   console.log('📧 Notify:', emails, {task:task.task,completedBy,dateCompleted});
@@ -1409,6 +1433,20 @@ async function markInProgress(taskId){
       resource:{ values:[[newStatus]] }
     });
     task.status = newStatus;
+
+    // Log "working on it" in workers col P (only when starting, not when un-marking)
+    if(newStatus==='IN_PROGRESS' && currentUser){
+      const workers = [...(task.workers||[])];
+      const today = new Date().toISOString().split('T')[0];
+      const workerName = currentUser.name || currentUser.email;
+      workers.push({ name:workerName, date:today, action:'working' });
+      await gapi.client.sheets.spreadsheets.values.update({
+        spreadsheetId:SHEET_ID, range:`Untitled!P${taskId}`, valueInputOption:'RAW',
+        resource:{ values:[[JSON.stringify(workers)]] }
+      });
+      task.workers = workers;
+    }
+
     renderTasks();
     scheduleRemindersForTask(task);
   }catch(err){
@@ -1474,11 +1512,23 @@ async function reminderComplete(taskId){
   const initials = prompt('Enter your initials to mark complete:');
   if(!initials) return;
   const today = new Date().toISOString().split('T')[0];
+  const task = allTasks.find(t=>t.id===taskId);
   try{
     await gapi.client.sheets.spreadsheets.values.update({
       spreadsheetId:SHEET_ID, range:`Untitled!G${taskId}:O${taskId}`, valueInputOption:'RAW',
       resource:{ values:[['TRUE', initials, today,'','','','COMPLETE']] }
     });
+    // Log to workers col P
+    if(task){
+      const workers = [...(task.workers||[])];
+      const workerName = currentUser?.name || initials;
+      workers.push({ name:workerName, initials, date:today, action:'completed' });
+      await gapi.client.sheets.spreadsheets.values.update({
+        spreadsheetId:SHEET_ID, range:`Untitled!P${taskId}`, valueInputOption:'RAW',
+        resource:{ values:[[JSON.stringify(workers)]] }
+      });
+      task.workers = workers;
+    }
     const idx=allTasks.findIndex(t=>t.id===taskId); if(idx!==-1) allTasks.splice(idx,1);
     renderTasks(); updateStats();
   }catch(err){ alert('Error: '+(err?.result?.error?.message||err?.message||JSON.stringify(err))); }
@@ -1647,6 +1697,7 @@ function toggleEmailInput(){
 document.addEventListener('DOMContentLoaded', ()=>{
   const emailInput=document.getElementById('notificationEmails');
   if(emailInput){ emailInput.addEventListener('keypress',e=>{ if(e.key==='Enter'){ e.preventDefault(); addEmailTag(); } }); }
+  checkRegisterParam();
 });
 function addEmailTag(){
   const input=document.getElementById('notificationEmails'); const email=input.value.trim();
@@ -1816,11 +1867,6 @@ async function confirmPrintWho(){
   window._printTaskOverride = printTasks;
   window._printPrinterName = printerName;
 
-  if(KIOSK){
-    applyKioskPrinterDefaults();
-    printReceipt();
-    return;
-  }
   loadPrinterSettingsToUI();
   document.getElementById('printerModal').style.display='block';
 }
@@ -2034,86 +2080,6 @@ function printViaBrowser(data){
   setTimeout(()=>{ preview.style.display='none'; preview.textContent=''; }, 1000);
 }
 
-// Chrome asks before a website reaches this device or the local network ("Local Network Access").
-function bridgeAddressSpace(url){
-  try{
-    const h = new URL(url).hostname;
-    if(h==='localhost' || h==='127.0.0.1' || h==='[::1]') return 'loopback';
-    if(/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || h.endsWith('.local')) return 'local';
-  }catch(e){}
-  return undefined;
-}
-
-// --- Single-task receipt ---
-function buildSingleReceiptData(t){
-  let s={}; try{ s=JSON.parse(localStorage.getItem('printerSettings')||'{}'); }catch(e){}
-  const title = s.receiptTitle || 'Theatre To-Do List';
-  const colsMap = { '58':32, '80':48, 'letter':72, 'legal':72, 'a4':70, '4x6':40, '5x7':48, '8x10':66, 'custom':60 };
-  const cols = colsMap[s.receiptWidth||'letter'] ?? 72;
-  const line = '─'.repeat(cols), dline = '═'.repeat(cols);
-  const center = str => ' '.repeat(Math.max(0,Math.floor((cols-str.length)/2))) + str;
-  const plain = v => String(v||'').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>');
-  const wrap = (str, indent) => {
-    const pad = ' '.repeat(indent), avail = cols - indent, out = [];
-    plain(str).split(/\r?\n/).forEach(par=>{
-      let cur='';
-      par.split(' ').forEach(w=>{
-        if((cur+' '+w).trim().length<=avail) cur=(cur+' '+w).trim();
-        else { if(cur) out.push(pad+cur); cur=w; }
-      });
-      out.push(pad+cur);
-    });
-    return out;
-  };
-  const now = new Date();
-  const rows = [];
-  rows.push(dline);
-  rows.push(center(title));
-  rows.push(center(now.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+'  '+now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})));
-  rows.push(dline);
-  const pri = {High:'▲ HIGH PRIORITY',Medium:'● MEDIUM PRIORITY',Low:'▼ LOW PRIORITY'}[t.priority] || (t.priority||'');
-  if(pri) rows.push(center(`[ ${pri} ]`));
-  rows.push('');
-  wrap(t.task, 0).forEach(r=>rows.push(r));
-  rows.push(line);
-  if(t.status==='IN_PROGRESS') rows.push('Status:   In progress');
-  if(t.dueDate) rows.push('Due:      '+formatDueDisplay(t.dueDate) + (isOverdue(t.dueDate) ? '  (OVERDUE)' : ''));
-  if(t.assignedTo) wrap('Assigned: '+t.assignedTo, 0).forEach(r=>rows.push(r));
-  if(t.category) rows.push('Category: '+plain(t.category));
-  if(t.createdBy) rows.push('From:     '+plain(t.createdBy));
-  if(t.description){
-    rows.push(line);
-    wrap(t.description, 0).forEach(r=>rows.push(r));
-  }
-  let comments=[]; try{ comments = t.comments ? JSON.parse(t.comments) : []; }catch(e){}
-  if(comments.length){
-    rows.push(line);
-    rows.push('Comments:');
-    comments.slice(-3).forEach(c=>wrap(`${plain(c.author)}: ${plain(c.text)}`, 2).forEach(r=>rows.push(r)));
-  }
-  rows.push(line);
-  rows.push('');
-  rows.push('[ ] Done by: _______________  Date: ______');
-  rows.push('');
-  rows.push(center('Printed by ' + (currentUser?.name || 'kiosk')));
-  rows.push(dline);
-  rows.push('');rows.push('');rows.push('');
-  return { plain: rows.join('\n'), lines: rows, cols, title };
-}
-
-async function printSingleTask(taskId){
-  const t = allTasks.find(x=>x.id===taskId) || tasks.find(x=>x.id===taskId);
-  if(!t){ alert('That task is no longer on the list. Refresh and try again.'); return; }
-  applyKioskPrinterDefaults();
-  let s={}; try{ s=JSON.parse(localStorage.getItem('printerSettings')||'{}'); }catch(e){}
-  const data = buildSingleReceiptData(t);
-  if(s.method==='bridge' && s.bridgeUrl){
-    await printViaBridge(data, s);
-  } else {
-    printViaBrowser(data);
-  }
-}
-
 // --- Network bridge print ---
 async function printViaBridge(data, settings){
   const statusEl = document.getElementById('bridgeStatus');
@@ -2133,15 +2099,12 @@ async function printViaBridge(data, settings){
     const res = await fetch(settings.bridgeUrl, {
       method:'POST',
       headers,
-      body: JSON.stringify(payload),
-      targetAddressSpace: bridgeAddressSpace(settings.bridgeUrl)
+      body: JSON.stringify(payload)
     });
     if(res.ok){
       msg.textContent='✅ Sent to receipt printer!';
     } else {
-      let detail = `HTTP ${res.status}`;
-      try{ const j = await res.json(); if(j && j.error) detail = j.error; }catch(e){}
-      msg.textContent=`⚠️ Printer: ${detail}`;
+      msg.textContent=`⚠️ Printer error: HTTP ${res.status}`;
       msg.style.background='#ffebee'; msg.style.color='#c62828';
     }
   }catch(err){
@@ -2731,6 +2694,8 @@ window.writeNfcTag=writeNfcTag;
 window.openScanMode=openScanMode;
 window.closeScanModal=closeScanModal;
 window.markInProgress=markInProgress;
+window.showTaskDetail=showTaskDetail;
+window.closeTaskDetail=closeTaskDetail;
 window.reminderComplete=reminderComplete;
 window.reminderStillWorking=reminderStillWorking;
 window.confirmPrintWho=confirmPrintWho;
@@ -2756,23 +2721,45 @@ async function loadUsersSheet(){
   usersList = [];
   try{
     const resp = await gapi.client.sheets.spreadsheets.values.get({
-      spreadsheetId: SHEET_ID, range: `${USERS_SHEET}!A2:E`
+      spreadsheetId: SHEET_ID, range: `${USERS_SHEET}!A2:G`
     });
     const rows = resp.result.values || [];
     usersList = rows.map(r=>({
-      email:    (r[0]||'').toLowerCase().trim(),
-      name:     r[1]||'',
-      role:     r[2]||ROLES.GUEST,
-      addedBy:  r[3]||'',
-      dateAdded:r[4]||''
+      email:      (r[0]||'').toLowerCase().trim(),
+      name:       r[1]||'',
+      role:       r[2]||ROLES.GUEST,
+      addedBy:    r[3]||'',
+      dateAdded:  r[4]||'',
+      schoolYear: r[5]||'',
+      avatar:     r[6]||''
     })).filter(u=>u.email);
+    sortUsersList();
   }catch(err){
-    // Sheet tab may not exist yet — will be created when first user is added
     const msg = err?.result?.error?.message||'';
     if(!msg.includes('Unable to parse range') && !msg.includes('not found')){
       console.warn('loadUsersSheet:', msg);
     }
   }
+}
+
+function sortUsersList(){
+  usersList.sort((a,b)=>{
+    let va='', vb='';
+    if(usersSortKey==='name'){ va=(a.name||a.email).toLowerCase(); vb=(b.name||b.email).toLowerCase(); }
+    else if(usersSortKey==='email'){ va=a.email; vb=b.email; }
+    else if(usersSortKey==='role'){ va=a.role; vb=b.role; }
+    else if(usersSortKey==='year'){ va=a.schoolYear||''; vb=b.schoolYear||''; }
+    if(va<vb) return -1*usersSortDir;
+    if(va>vb) return 1*usersSortDir;
+    return 0;
+  });
+}
+
+function setUsersSort(key){
+  if(usersSortKey===key){ usersSortDir*=-1; }
+  else{ usersSortKey=key; usersSortDir=1; }
+  sortUsersList();
+  renderUsersTable();
 }
 
 function resolveCurrentRole(email){
@@ -2806,11 +2793,11 @@ async function seedBootstrapUser(email, name){
   try{
     await ensureUsersSheetExists();
     await gapi.client.sheets.spreadsheets.values.append({
-      spreadsheetId: SHEET_ID, range: `${USERS_SHEET}!A:E`,
+      spreadsheetId: SHEET_ID, range: `${USERS_SHEET}!A:G`,
       valueInputOption:'RAW', insertDataOption:'INSERT_ROWS',
-      resource:{ values:[[email.toLowerCase(), name, ROLES.ADMIN, 'bootstrap', today]] }
+      resource:{ values:[[email.toLowerCase(), name, ROLES.ADMIN, 'bootstrap', today, '', '']] }
     });
-    usersList.push({ email:email.toLowerCase(), name, role:ROLES.ADMIN, addedBy:'bootstrap', dateAdded:today });
+    usersList.push({ email:email.toLowerCase(), name, role:ROLES.ADMIN, addedBy:'bootstrap', dateAdded:today, schoolYear:'', avatar:'' });
   }catch(e){ console.warn('seedBootstrapUser:', e); }
 }
 
@@ -2827,22 +2814,24 @@ async function ensureUsersSheetExists(){
       });
       // Write header row
       await gapi.client.sheets.spreadsheets.values.update({
-        spreadsheetId: SHEET_ID, range: `${USERS_SHEET}!A1:E1`,
+        spreadsheetId: SHEET_ID, range: `${USERS_SHEET}!A1:G1`,
         valueInputOption:'RAW',
-        resource:{ values:[['Email','Name','Role','AddedBy','DateAdded']] }
+        resource:{ values:[['Email','Name','Role','AddedBy','DateAdded','SchoolYear','Avatar']] }
       });
     }
   }catch(e){ console.warn('ensureUsersSheetExists:', e); }
 }
 
 // ---- Users Modal UI ----
-function openUsersModal(){
+async function openUsersModal(){
   if(!isAdmin) return;
   pendingUserImport = [];
   document.getElementById('userImportPreview').textContent = '';
   document.getElementById('importUsersBtn').disabled = true;
   renderUsersTable();
   document.getElementById('usersModal').style.display='block';
+  await loadPendingSheet();
+  renderPendingTable();
 }
 function closeUsersModal(){
   document.getElementById('usersModal').style.display='none';
@@ -2850,16 +2839,24 @@ function closeUsersModal(){
 
 function renderUsersTable(){
   const tbody = document.getElementById('usersTableBody');
+  // Update sortable header indicators
+  ['name','email','role','year'].forEach(k=>{
+    const el=document.getElementById('usort-'+k);
+    if(el) el.textContent = usersSortKey===k ? (usersSortDir===1?' ▲':' ▼') : '';
+  });
   if(!usersList.length){
-    tbody.innerHTML=`<tr><td colspan="5" style="padding:16px;text-align:center;color:var(--text-dim)">No users added yet.</td></tr>`;
+    tbody.innerHTML=`<tr><td colspan="6" style="padding:16px;text-align:center;color:var(--text-dim)">No users added yet.</td></tr>`;
     return;
   }
   const roleColors={admin:'#E07070',editor:'#6898C8',user:'#6AAC80',guest:'#9070C0'};
   const safe = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   tbody.innerHTML = usersList.map((u,i)=>`
     <tr style="border-bottom:1px solid var(--border)">
-      <td style="padding:8px 8px;word-break:break-all">${safe(u.email)}</td>
-      <td style="padding:8px 8px">${safe(u.name||'—')}</td>
+      <td style="padding:8px 6px;font-size:1.3rem;text-align:center">${safe(u.avatar||'🎭')}</td>
+      <td style="padding:8px 8px">
+        <div style="font-weight:600">${safe(u.name||'—')}</div>
+        <div style="font-size:.78rem;color:var(--text-dim);word-break:break-all">${safe(u.email)}</div>
+      </td>
       <td style="padding:8px 8px">
         <select onchange="changeUserRole(${i},this.value)" style="padding:4px 7px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:${roleColors[u.role]||'var(--text)'};font-size:.82rem;font-weight:600"
           ${u.email===currentUser?.email?.toLowerCase() ? 'disabled title="Cannot change your own role"':''}>
@@ -2869,7 +2866,7 @@ function renderUsersTable(){
           <option value="guest"  ${u.role==='guest'  ?'selected':''}>Guest</option>
         </select>
       </td>
-      <td style="padding:8px 8px;color:var(--text-dim);font-size:.8rem">${safe(u.dateAdded||'—')}</td>
+      <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem">${u.role!=='admin' ? safe(u.schoolYear||'—') : '<span style="opacity:.4">—</span>'}</td>
       <td style="padding:8px 8px">
         ${u.email===currentUser?.email?.toLowerCase() ? '' :
           `<button onclick="removeUser(${i})" style="padding:3px 9px;border-radius:5px;border:none;background:rgba(201,64,64,.2);color:#E07070;cursor:pointer;font-size:.8rem" title="Remove user">✕</button>`
@@ -2882,10 +2879,12 @@ async function addUser(){
   const emailEl=document.getElementById('newUserEmail');
   const nameEl=document.getElementById('newUserName');
   const roleEl=document.getElementById('newUserRole');
+  const yearEl=document.getElementById('newUserYear');
   const msgEl=document.getElementById('usersModalMsg');
   const email=emailEl.value.trim().toLowerCase();
   const name=nameEl.value.trim();
   const role=roleEl.value;
+  const schoolYear=yearEl?yearEl.value.trim():'';
   if(!email){ msgEl.style.color='#E07070'; msgEl.textContent='Please enter an email address.'; return; }
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ msgEl.style.color='#E07070'; msgEl.textContent='Please enter a valid email address.'; return; }
   if(usersList.find(u=>u.email===email)){ msgEl.style.color='#E07070'; msgEl.textContent='This email is already in the list.'; return; }
@@ -2896,12 +2895,13 @@ async function addUser(){
   try{
     await ensureUsersSheetExists();
     await gapi.client.sheets.spreadsheets.values.append({
-      spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A:E`,
+      spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A:G`,
       valueInputOption:'RAW', insertDataOption:'INSERT_ROWS',
-      resource:{ values:[[email, name, role, addedBy, today]] }
+      resource:{ values:[[email, name, role, addedBy, today, schoolYear, '']] }
     });
-    usersList.push({ email, name, role, addedBy, dateAdded:today });
-    emailEl.value=''; nameEl.value=''; roleEl.value='user';
+    usersList.push({ email, name, role, addedBy, dateAdded:today, schoolYear, avatar:'' });
+    sortUsersList();
+    emailEl.value=''; nameEl.value=''; roleEl.value='user'; if(yearEl) yearEl.value='';
     msgEl.style.color='#6AAC80'; msgEl.textContent=`✅ ${email} added as ${role}.`;
     renderUsersTable();
   }catch(err){
@@ -3010,8 +3010,8 @@ async function importUsers(){
     for(let i=0;i<fresh.length;i+=200){
       const batch=fresh.slice(i,i+200);
       await gapi.client.sheets.spreadsheets.values.append({
-        spreadsheetId:SHEET_ID,range:`${USERS_SHEET}!A:E`,valueInputOption:'RAW',insertDataOption:'INSERT_ROWS',
-        resource:{values:batch.map(u=>[u.email,u.name,u.role,addedBy,today])}
+        spreadsheetId:SHEET_ID,range:`${USERS_SHEET}!A:G`,valueInputOption:'RAW',insertDataOption:'INSERT_ROWS',
+        resource:{values:batch.map(u=>[u.email,u.name,u.role,addedBy,today,'',''])}
       });
       added+=batch.length;
       preview.textContent=`Added ${added} of ${fresh.length} users…`;
@@ -3042,8 +3042,8 @@ async function removeUser(idx){
     const rowIdx=rows.findIndex(r=>(r[0]||'').toLowerCase()===u.email);
     if(rowIdx>0){
       await gapi.client.sheets.spreadsheets.values.update({
-        spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A${rowIdx+1}:E${rowIdx+1}`,
-        valueInputOption:'RAW', resource:{ values:[['','','','','']] }
+        spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A${rowIdx+1}:G${rowIdx+1}`,
+        valueInputOption:'RAW', resource:{ values:[['','','','','','','']] }
       });
     }
     usersList.splice(idx,1);
@@ -3081,10 +3081,237 @@ async function changeUserRole(idx, newRole){
 }
 
 // ============================================================
+// PENDING REGISTRATIONS (self-registration via QR)
+// ============================================================
+const PENDING_SHEET = 'Pending';
+let pendingRegistrations = [];
+
+async function ensurePendingSheetExists(){
+  try{
+    const ss = await gapi.client.sheets.spreadsheets.get({ spreadsheetId: SHEET_ID });
+    const sheets = ss.result.sheets||[];
+    if(!sheets.some(s=>s.properties?.title===PENDING_SHEET)){
+      await gapi.client.sheets.spreadsheets.batchUpdate({
+        spreadsheetId: SHEET_ID,
+        resource:{ requests:[{ addSheet:{ properties:{ title: PENDING_SHEET } } }] }
+      });
+      await gapi.client.sheets.spreadsheets.values.update({
+        spreadsheetId: SHEET_ID, range: `${PENDING_SHEET}!A1:E1`,
+        valueInputOption:'RAW',
+        resource:{ values:[['Email','Name','SchoolYear','SubmittedAt','Status']] }
+      });
+    }
+  }catch(e){ console.warn('ensurePendingSheetExists:', e); }
+}
+
+async function loadPendingSheet(){
+  pendingRegistrations=[];
+  try{
+    const resp = await gapi.client.sheets.spreadsheets.values.get({
+      spreadsheetId: SHEET_ID, range: `${PENDING_SHEET}!A2:E`
+    });
+    const rows = resp.result.values||[];
+    pendingRegistrations = rows.map((r,i)=>({
+      _row: i+2,
+      email:(r[0]||'').toLowerCase().trim(),
+      name: r[1]||'',
+      schoolYear:r[2]||'',
+      submittedAt:r[3]||'',
+      status:r[4]||'pending'
+    })).filter(r=>r.email && r.status==='pending');
+  }catch(e){ /* sheet may not exist */ }
+}
+
+async function submitRegistration(email, name, schoolYear){
+  await ensurePendingSheetExists();
+  const now = new Date().toISOString();
+  await gapi.client.sheets.spreadsheets.values.append({
+    spreadsheetId: SHEET_ID, range: `${PENDING_SHEET}!A:E`,
+    valueInputOption:'RAW', insertDataOption:'INSERT_ROWS',
+    resource:{ values:[[email.toLowerCase(), name, schoolYear, now, 'pending']] }
+  });
+}
+
+async function approvePending(rowNum, email, name, schoolYear){
+  if(!isAdmin) return;
+  const today=new Date().toISOString().split('T')[0];
+  const addedBy=currentUser?.email||'admin';
+  // Add to Users sheet
+  await ensureUsersSheetExists();
+  await gapi.client.sheets.spreadsheets.values.append({
+    spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A:G`,
+    valueInputOption:'RAW', insertDataOption:'INSERT_ROWS',
+    resource:{ values:[[email, name, ROLES.USER, addedBy, today, schoolYear, '']] }
+  });
+  // Mark as approved in Pending sheet
+  await gapi.client.sheets.spreadsheets.values.update({
+    spreadsheetId:SHEET_ID, range:`${PENDING_SHEET}!E${rowNum}`,
+    valueInputOption:'RAW', resource:{ values:[['approved']] }
+  });
+  usersList.push({email,name,role:ROLES.USER,addedBy,dateAdded:today,schoolYear,avatar:''});
+  sortUsersList();
+  await loadPendingSheet();
+  renderPendingTable();
+  renderUsersTable();
+}
+
+async function denyPending(rowNum, email){
+  if(!isAdmin) return;
+  await gapi.client.sheets.spreadsheets.values.update({
+    spreadsheetId:SHEET_ID, range:`${PENDING_SHEET}!E${rowNum}`,
+    valueInputOption:'RAW', resource:{ values:[['denied']] }
+  });
+  await loadPendingSheet();
+  renderPendingTable();
+}
+
+function renderPendingTable(){
+  const wrap = document.getElementById('pendingRequestsWrap');
+  if(!wrap) return;
+  const badge = document.getElementById('pendingBadge');
+  if(badge) badge.textContent = pendingRegistrations.length || '';
+  if(!pendingRegistrations.length){
+    wrap.innerHTML='<p style="font-size:.85rem;color:var(--text-dim);padding:8px 0">No pending requests.</p>';
+    return;
+  }
+  const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  wrap.innerHTML=`<table style="width:100%;border-collapse:collapse;font-size:.85rem">
+    <thead><tr style="color:var(--text-dim);border-bottom:1px solid var(--border)">
+      <th style="text-align:left;padding:6px 8px">Email</th>
+      <th style="text-align:left;padding:6px 8px">Name</th>
+      <th style="text-align:left;padding:6px 8px">Year</th>
+      <th style="text-align:left;padding:6px 8px">Submitted</th>
+      <th style="padding:6px 8px"></th>
+    </tr></thead>
+    <tbody>${pendingRegistrations.map(r=>`
+      <tr style="border-bottom:1px solid var(--border)">
+        <td style="padding:6px 8px;word-break:break-all">${safe(r.email)}</td>
+        <td style="padding:6px 8px">${safe(r.name)}</td>
+        <td style="padding:6px 8px">${safe(r.schoolYear||'—')}</td>
+        <td style="padding:6px 8px;font-size:.78rem;color:var(--text-dim)">${safe(r.submittedAt.slice(0,10)||'—')}</td>
+        <td style="padding:6px 8px;white-space:nowrap">
+          <button onclick="approvePending(${r._row},'${safe(r.email)}','${safe(r.name)}','${safe(r.schoolYear)}')"
+            style="padding:3px 10px;border-radius:5px;border:none;background:rgba(106,172,128,.25);color:#6AAC80;cursor:pointer;font-size:.8rem;margin-right:4px">✅ Approve</button>
+          <button onclick="denyPending(${r._row},'${safe(r.email)}')"
+            style="padding:3px 10px;border-radius:5px;border:none;background:rgba(201,64,64,.2);color:#E07070;cursor:pointer;font-size:.8rem">✕ Deny</button>
+        </td>
+      </tr>`).join('')}
+    </tbody></table>`;
+}
+
+// ---- Registration QR code ----
+function showRegistrationQr(){
+  const url = location.origin + location.pathname + '?register=1';
+  const wrap = document.getElementById('regQrWrap');
+  if(!wrap) return;
+  wrap.innerHTML='<div id="regQrCanvas" style="display:inline-block;padding:8px;background:#fff;border-radius:8px"></div>';
+  new QRCode(document.getElementById('regQrCanvas'),{
+    text: url, width:180, height:180, colorDark:'#000', colorLight:'#fff',
+    correctLevel: QRCode.CorrectLevel.M
+  });
+  wrap.style.display = wrap.style.display==='none' ? 'block' : 'none';
+}
+
+// ---- Self-registration landing page ----
+function checkRegisterParam(){
+  const params = new URLSearchParams(location.search);
+  if(!params.has('register')) return;
+  // Show registration form overlay, hide main app
+  document.getElementById('mainApp')?.style && (document.getElementById('mainApp').style.display='none');
+  document.getElementById('regOverlay').style.display='flex';
+}
+
+async function handleRegisterSubmit(){
+  const emailEl=document.getElementById('regEmail');
+  const nameEl=document.getElementById('regFirstName');
+  const yearEl=document.getElementById('regYear');
+  const msgEl=document.getElementById('regMsg');
+  const btn=document.getElementById('regSubmitBtn');
+  const email=emailEl.value.trim().toLowerCase();
+  const name=nameEl.value.trim();
+  const year=yearEl.value.trim();
+
+  msgEl.style.color='#E07070';
+  if(!email){ msgEl.textContent='Email is required.'; return; }
+  if(!email.endsWith('@culver.edu')){ msgEl.textContent='Must be a @culver.edu email address.'; return; }
+  if(!name){ msgEl.textContent='First name is required.'; return; }
+  if(!year){ msgEl.textContent='Year in school is required.'; return; }
+
+  btn.disabled=true; msgEl.style.color='var(--text-dim)'; msgEl.textContent='Submitting…';
+  try{
+    // We need gapi to be loaded — if it isn't, initialise it
+    if(!gapi?.client?.sheets){
+      msgEl.textContent='Loading… please wait a moment and try again.';
+      btn.disabled=false; return;
+    }
+    await submitRegistration(email, name, year);
+    msgEl.style.color='#6AAC80';
+    msgEl.textContent='✅ Request submitted! An admin will review it and you\'ll be able to sign in once approved.';
+    emailEl.disabled=nameEl.disabled=yearEl.disabled=true;
+  }catch(err){
+    msgEl.style.color='#E07070';
+    msgEl.textContent='Error: '+(err?.result?.error?.message||err?.message||'unknown error');
+    btn.disabled=false;
+  }
+}
+
+// ============================================================
+// AVATAR PICKER
+// ============================================================
+const AVATAR_OPTIONS = ['🎭','🎬','🎪','🔦','🎼','🪄','🎨','🎞️','🎤','🎩',
+                        '🎸','🥁','🎷','🎻','🪗','🎹','🪅','🏮','🌟','⚡',
+                        '🦋','🎯','🎲','🃏','🪞','🧵','🧶','✂️','📐','🖼️'];
+
+function openAvatarPicker(){
+  const modal = document.getElementById('avatarPickerModal');
+  if(!modal) return;
+  const grid = document.getElementById('avatarGrid');
+  const myAvatar = usersList.find(u=>u.email===currentUser?.email?.toLowerCase())?.avatar||'🎭';
+  grid.innerHTML = AVATAR_OPTIONS.map(a=>`
+    <button onclick="selectAvatar('${a}')"
+      style="font-size:1.6rem;width:48px;height:48px;border-radius:8px;border:2px solid ${a===myAvatar?'var(--accent)':'transparent'};
+             background:${a===myAvatar?'rgba(var(--accent-rgb),.15)':'var(--surface-inset)'};cursor:pointer;transition:border .15s"
+      title="${a}">${a}</button>`).join('');
+  modal.style.display='block';
+}
+
+async function selectAvatar(emoji){
+  if(!currentUser?.email) return;
+  const email=currentUser.email.toLowerCase();
+  try{
+    const resp=await gapi.client.sheets.spreadsheets.values.get({
+      spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A:A`
+    });
+    const rows=resp.result.values||[];
+    const rowIdx=rows.findIndex(r=>(r[0]||'').toLowerCase()===email);
+    if(rowIdx>0){
+      await gapi.client.sheets.spreadsheets.values.update({
+        spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!G${rowIdx+1}`,
+        valueInputOption:'RAW', resource:{ values:[[emoji]] }
+      });
+    }
+    const u=usersList.find(u=>u.email===email);
+    if(u) u.avatar=emoji;
+    // Update header avatar display
+    const av=document.getElementById('userAvatarEmoji');
+    if(av) av.textContent=emoji;
+    document.getElementById('avatarPickerModal').style.display='none';
+    renderUsersTable();
+  }catch(err){ console.warn('selectAvatar:', err); }
+}
+
+function updateHeaderAvatar(){
+  const email=currentUser?.email?.toLowerCase();
+  const u=usersList.find(u=>u.email===email);
+  const av=document.getElementById('userAvatarEmoji');
+  if(av) av.textContent=u?.avatar||'🎭';
+}
+
+// ============================================================
 // SERVICE WORKER REGISTRATION
 // ============================================================
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.register('/Theatre-To-Do-List/sw.js')
+  navigator.serviceWorker.register('/tasks/sw.js')
     .then(reg => console.log('SW registered:', reg.scope))
     .catch(err => console.warn('SW registration failed:', err));
 
@@ -3101,23 +3328,37 @@ if('serviceWorker' in navigator){
 
   <!-- Users Management Modal -->
   <div id="usersModal" class="modal" style="display:none">
-    <div class="modal-content" style="max-width:640px">
+    <div class="modal-content" style="max-width:680px">
       <div class="modal-header">
         <h3>👥 Manage Users</h3>
         <span class="close" onclick="closeUsersModal()">&times;</span>
       </div>
+
+      <!-- Pending Requests section (admin only) -->
+      <div style="margin-bottom:16px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-inset)">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <strong style="font-size:.9rem">🕐 Pending Registration Requests
+            <span id="pendingBadge" style="display:inline-block;min-width:18px;padding:1px 5px;border-radius:9px;background:#E07070;color:#fff;font-size:.75rem;margin-left:5px;vertical-align:middle"></span>
+          </strong>
+          <button onclick="showRegistrationQr()" style="padding:5px 11px;border-radius:7px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.82rem;cursor:pointer">📱 Show QR</button>
+        </div>
+        <div id="regQrWrap" style="display:none;text-align:center;margin-bottom:10px"></div>
+        <div id="pendingRequestsWrap"><p style="font-size:.85rem;color:var(--text-dim);margin:0">Loading…</p></div>
+      </div>
+
+      <!-- Add user manually -->
       <div style="margin-bottom:16px">
-        <p style="font-size:.88rem;color:var(--text-dim);margin:0 0 12px">
-          Control who can access this app and what they can do.<br>
-          <strong>Admin</strong> — full control, manage users &nbsp;|&nbsp;
+        <p style="font-size:.88rem;color:var(--text-dim);margin:0 0 10px">
+          <strong>Admin</strong> — full control &nbsp;|&nbsp;
           <strong>Editor</strong> — create &amp; edit tasks &nbsp;|&nbsp;
           <strong>User</strong> — view &amp; complete tasks &nbsp;|&nbsp;
           <strong>Guest</strong> — view only
         </p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <input id="newUserEmail" type="email" placeholder="user@example.com" style="flex:1;min-width:180px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem"/>
-          <input id="newUserName" type="text" placeholder="Display name (optional)" style="flex:1;min-width:140px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem"/>
-          <select id="newUserRole" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem">
+          <input id="newUserEmail" type="email" placeholder="user@example.com" style="flex:1;min-width:160px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
+          <input id="newUserName" type="text" placeholder="Display name" style="flex:1;min-width:120px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
+          <input id="newUserYear" type="text" placeholder="Year (e.g. Jr)" style="width:90px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
+          <select id="newUserRole" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem">
             <option value="user" selected>User</option>
             <option value="editor">Editor</option>
             <option value="admin">Admin</option>
@@ -3125,11 +3366,11 @@ if('serviceWorker' in navigator){
           </select>
           <button class="btn btn-success" onclick="addUser()" style="padding:8px 16px">➕ Add</button>
         </div>
-        <div style="margin-top:18px;padding:14px;border:1px solid var(--border);border-radius:8px">
+        <div style="margin-top:16px;padding:12px;border:1px solid var(--border);border-radius:8px">
           <strong>Import a user list</strong>
-          <p style="font-size:.82rem;color:var(--text-dim);margin:5px 0 10px">Upload .txt, .csv, or .tsv, or paste emails below. CSV/TSV columns: Email, Name, Role. Name and Role are optional. Existing users are skipped.</p>
+          <p style="font-size:.82rem;color:var(--text-dim);margin:5px 0 10px">Upload .txt, .csv, or .tsv, or paste emails below. CSV/TSV columns: Email, Name, Role. Existing users are skipped.</p>
           <input id="userImportFile" type="file" accept=".txt,.csv,.tsv,text/plain,text/csv,text/tab-separated-values" onchange="loadUserImportFile()" style="max-width:100%;margin-bottom:9px"/>
-          <textarea id="userImportText" rows="5" placeholder="Email,Name,Role&#10;alex@example.com,Alex Rivera,user&#10;sam@example.com,Sam Lee,editor" oninput="previewUserImport()" style="display:block;width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;background:var(--surface-inset);color:var(--text);font:inherit"></textarea>
+          <textarea id="userImportText" rows="4" placeholder="Email,Name,Role&#10;alex@culver.edu,Alex Rivera,user&#10;sam@culver.edu,Sam Lee,editor" oninput="previewUserImport()" style="display:block;width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;background:var(--surface-inset);color:var(--text);font:inherit"></textarea>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:9px">
             <label for="importDefaultRole">Default role:</label>
             <select id="importDefaultRole" onchange="previewUserImport()" style="padding:7px;background:var(--surface-inset);color:var(--text);border:1px solid var(--border);border-radius:6px">
@@ -3140,14 +3381,16 @@ if('serviceWorker' in navigator){
           <div id="userImportPreview" role="status" style="white-space:pre-wrap;font-size:.82rem;color:var(--text-dim);margin-top:9px"></div>
         </div>
       </div>
-      <div id="usersTableWrap" style="max-height:380px;overflow-y:auto">
+
+      <!-- Users table -->
+      <div id="usersTableWrap" style="max-height:340px;overflow-y:auto">
         <table style="width:100%;border-collapse:collapse;font-size:.88rem">
           <thead>
-            <tr style="color:var(--text-dim);border-bottom:1px solid var(--border)">
-              <th style="text-align:left;padding:7px 8px;font-weight:600">Email</th>
-              <th style="text-align:left;padding:7px 8px;font-weight:600">Name</th>
-              <th style="text-align:left;padding:7px 8px;font-weight:600">Role</th>
-              <th style="text-align:left;padding:7px 8px;font-weight:600">Added</th>
+            <tr style="color:var(--text-dim);border-bottom:2px solid var(--border);position:sticky;top:0;background:var(--bg)">
+              <th style="padding:7px 6px;font-weight:600;width:36px"></th>
+              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer" onclick="setUsersSort('name')">Name / Email<span id="usort-name"> ▲</span></th>
+              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer" onclick="setUsersSort('role')">Role<span id="usort-role"></span></th>
+              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer" onclick="setUsersSort('year')">Year<span id="usort-year"></span></th>
               <th style="padding:7px 8px"></th>
             </tr>
           </thead>
@@ -3155,6 +3398,61 @@ if('serviceWorker' in navigator){
         </table>
       </div>
       <div id="usersModalMsg" style="margin-top:10px;font-size:.85rem"></div>
+    </div>
+  </div>
+
+  <!-- Task Detail Modal -->
+  <div id="taskDetailModal" class="modal" style="display:none">
+    <div class="modal-content" style="max-width:520px">
+      <div class="modal-header">
+        <h3 id="taskDetailTitle" style="margin:0;font-size:1.05rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></h3>
+        <span class="close" onclick="closeTaskDetail()">&times;</span>
+      </div>
+      <div id="taskDetailBody" style="padding:4px 0 8px"></div>
+    </div>
+  </div>
+
+  <!-- Avatar Picker Modal -->
+  <div id="avatarPickerModal" class="modal" style="display:none">
+    <div class="modal-content" style="max-width:420px">
+      <div class="modal-header">
+        <h3>🎭 Choose Your Avatar</h3>
+        <span class="close" onclick="document.getElementById('avatarPickerModal').style.display='none'">&times;</span>
+      </div>
+      <p style="font-size:.85rem;color:var(--text-dim);margin:0 0 14px">Pick an icon that represents you in the users list.</p>
+      <div id="avatarGrid" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center"></div>
+    </div>
+  </div>
+
+  <!-- Self-registration overlay (shown when ?register=1) -->
+  <div id="regOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:var(--bg);align-items:center;justify-content:center;flex-direction:column">
+    <div style="max-width:400px;width:90%;padding:32px;border-radius:16px;border:1px solid var(--border);background:var(--surface);box-shadow:0 8px 32px rgba(0,0,0,.18)">
+      <div style="text-align:center;margin-bottom:20px">
+        <div style="font-size:2.5rem">🎭</div>
+        <h2 style="margin:8px 0 4px;font-size:1.3rem">Join the Task Board</h2>
+        <p style="font-size:.88rem;color:var(--text-dim);margin:0">Fill out this form — an admin will approve your request.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <input id="regEmail" type="email" placeholder="yourname@culver.edu" autocomplete="email"
+          style="padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem;width:100%;box-sizing:border-box"/>
+        <input id="regFirstName" type="text" placeholder="First name" autocomplete="given-name"
+          style="padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem;width:100%;box-sizing:border-box"/>
+        <select id="regYear"
+          style="padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem;width:100%;box-sizing:border-box">
+          <option value="">— Year in school —</option>
+          <option value="Freshman">Freshman</option>
+          <option value="Sophomore">Sophomore</option>
+          <option value="Junior">Junior</option>
+          <option value="Senior">Senior</option>
+          <option value="Graduate">Graduate</option>
+          <option value="Staff">Staff / Faculty</option>
+        </select>
+        <button id="regSubmitBtn" onclick="handleRegisterSubmit()"
+          style="padding:11px;border-radius:8px;border:none;background:var(--accent);color:#fff;font-size:.95rem;font-weight:600;cursor:pointer">
+          Request Access
+        </button>
+        <div id="regMsg" style="font-size:.85rem;min-height:1.4em;text-align:center"></div>
+      </div>
     </div>
   </div>
 
