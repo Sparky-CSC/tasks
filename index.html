@@ -3579,14 +3579,16 @@ async function handleRegisterSubmit(){
 
   btn.disabled=true; msgEl.style.color='var(--text-dim)'; msgEl.textContent='Submitting…';
   try{
-    // Wait up to 8 seconds for gapi to be ready
+    // Wait up to 12 seconds for gapi to be ready
     let waited=0;
-    while((!gapi?.client?.sheets) && waited<8000){
+    while((!gapi?.client?.sheets) && waited<12000){
       await new Promise(r=>setTimeout(r,400));
       waited+=400;
+      if(waited % 2000 === 0) msgEl.textContent='Submitting… ('+(waited/1000)+'s)';
     }
     if(!gapi?.client?.sheets){
-      msgEl.textContent='Still loading — please wait a moment and try again.';
+      msgEl.style.color='#E07070';
+      msgEl.textContent='Could not connect to Google. Check your internet connection and try again.';
       btn.disabled=false; return;
     }
     const displayName = firstName + (lastName ? ' '+lastName : '');
@@ -3946,7 +3948,7 @@ window.addEventListener('appinstalled', () => {
 
   <!-- Self-registration overlay (shown when ?register=1) -->
   <div id="regOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);overflow-y:auto;-webkit-overflow-scrolling:touch">
-    <div style="min-height:100%;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box">
+    <div style="min-height:100%;display:flex;align-items:flex-start;justify-content:center;padding:32px 20px 40px;box-sizing:border-box">
 
       <!-- STEP 1: Registration form -->
       <div id="regStep1" style="max-width:360px;width:100%;padding:28px 24px;border-radius:16px;border:1px solid var(--border);background:var(--surface);box-shadow:0 8px 32px rgba(0,0,0,.28)">
