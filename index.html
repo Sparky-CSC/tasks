@@ -2843,7 +2843,39 @@ async function openUsersModal(){
 }
 function closeUsersModal(){
   document.getElementById('usersModal').style.display='none';
+  // Reset expand state on close
+  const mc=document.getElementById('usersModalContent');
+  const tw=document.getElementById('usersTableWrap');
+  if(mc){ mc.style.maxWidth='680px'; mc.style.width=''; mc.style.margin='3% auto'; }
+  if(tw){ tw.style.maxHeight='340px'; }
+  const btn=document.getElementById('usersExpandBtn');
+  if(btn){ btn.textContent='⛶'; btn.title='Expand to full screen'; }
+  usersModalExpanded=false;
 }
+let usersModalExpanded=false;
+function toggleUsersExpand(){
+  const mc=document.getElementById('usersModalContent');
+  const tw=document.getElementById('usersTableWrap');
+  const btn=document.getElementById('usersExpandBtn');
+  if(!mc||!tw||!btn) return;
+  usersModalExpanded=!usersModalExpanded;
+  if(usersModalExpanded){
+    mc.style.maxWidth='98vw';
+    mc.style.width='98vw';
+    mc.style.margin='1vh auto';
+    tw.style.maxHeight='calc(100vh - 480px)';
+    btn.textContent='⮌';
+    btn.title='Collapse';
+  } else {
+    mc.style.maxWidth='680px';
+    mc.style.width='';
+    mc.style.margin='3% auto';
+    tw.style.maxHeight='340px';
+    btn.textContent='⛶';
+    btn.title='Expand to full screen';
+  }
+}
+window.toggleUsersExpand=toggleUsersExpand;
 
 function renderUsersTable(){
   const tbody = document.getElementById('usersTableBody');
@@ -2884,13 +2916,13 @@ function renderUsersTable(){
         }
       </td>
     </tr>
-    <tr id="edit-row-${i}" style="display:none;background:var(--surface-inset)">
-      <td colspan="7" style="padding:10px 12px">
+    <tr id="edit-row-${i}" style="display:none;background:var(--surface-raised)">
+      <td colspan="7" style="padding:10px 14px;border-bottom:2px solid var(--amber)">
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-          <input id="edit-name-${i}" type="text" value="${safe(u.name)}" placeholder="Display name" style="width:140px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.88rem"/>
-          <input id="edit-lastname-${i}" type="text" value="${safe(u.lastName)}" placeholder="Last name" style="width:120px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.88rem"/>
-          <input id="edit-year-${i}" type="text" value="${safe(u.schoolYear)}" placeholder="Year (e.g. Jr)" style="width:90px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.88rem"/>
-          <select id="edit-classyear-${i}" style="width:100px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.88rem">
+          <input id="edit-name-${i}" type="text" value="${safe(u.name)}" placeholder="Display name" onkeydown="if(event.key==='Enter')saveUserEdit(${i})" style="width:140px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.88rem"/>
+          <input id="edit-lastname-${i}" type="text" value="${safe(u.lastName)}" placeholder="Last name" onkeydown="if(event.key==='Enter')saveUserEdit(${i})" style="width:120px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.88rem"/>
+          <input id="edit-year-${i}" type="text" value="${safe(u.schoolYear)}" placeholder="Year (e.g. Jr)" onkeydown="if(event.key==='Enter')saveUserEdit(${i})" style="width:90px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.88rem"/>
+          <select id="edit-classyear-${i}" onkeydown="if(event.key==='Enter')saveUserEdit(${i})" style="width:100px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.88rem">
             <option value="" ${!u.classYear?'selected':''}>Class</option>
             <option value="ADMIN" ${u.classYear==='ADMIN'?'selected':''}>ADMIN</option>
             <option value="FR" ${u.classYear==='FR'?'selected':''}>FR</option>
@@ -2899,7 +2931,7 @@ function renderUsersTable(){
             <option value="SR" ${u.classYear==='SR'?'selected':''}>SR</option>
           </select>
           <button onclick="saveUserEdit(${i})" style="padding:5px 14px;border-radius:7px;border:none;background:#6AAC80;color:#fff;cursor:pointer;font-size:.88rem;font-weight:600">Save</button>
-          <button onclick="cancelUserEdit(${i})" style="padding:5px 11px;border-radius:7px;border:none;background:var(--border);color:var(--text);cursor:pointer;font-size:.88rem">Cancel</button>
+          <button onclick="cancelUserEdit(${i})" style="padding:5px 11px;border-radius:7px;border:none;background:var(--surface-inset);color:var(--text);border:1px solid var(--border);cursor:pointer;font-size:.88rem">Cancel</button>
         </div>
       </td>
     </tr>`).join('');
@@ -3432,10 +3464,13 @@ if('serviceWorker' in navigator){
 
   <!-- Users Management Modal -->
   <div id="usersModal" class="modal" style="display:none">
-    <div class="modal-content" style="max-width:680px">
+    <div id="usersModalContent" class="modal-content" style="max-width:680px">
       <div class="modal-header">
         <h3>👥 Manage Users</h3>
-        <span class="close" onclick="closeUsersModal()">&times;</span>
+        <div style="display:flex;align-items:center;gap:10px">
+          <button id="usersExpandBtn" onclick="toggleUsersExpand()" title="Expand to full screen" style="background:none;border:none;color:var(--offwhite);font-size:1.1rem;cursor:pointer;padding:2px 4px;line-height:1" aria-label="Expand">⛶</button>
+          <span class="close" onclick="closeUsersModal()">&times;</span>
+        </div>
       </div>
 
       <!-- Pending Requests section (admin only) -->
@@ -3496,7 +3531,7 @@ if('serviceWorker' in navigator){
       </div>
 
       <!-- Users table -->
-      <div id="usersTableWrap" style="max-height:340px;overflow-y:auto">
+      <div id="usersTableWrap" style="max-height:340px;overflow-y:auto;transition:max-height .2s">
         <table style="width:100%;border-collapse:collapse;font-size:.88rem">
           <thead>
             <tr style="color:var(--text-dim);border-bottom:2px solid var(--border);position:sticky;top:0;background:var(--bg)">
