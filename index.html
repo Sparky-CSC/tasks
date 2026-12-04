@@ -861,8 +861,8 @@ const BOOTSTRAP_ADMINS = ['myork@culver.edu','hheaton@culver.edu','dlane@culver.
 const ROLES = { ADMIN:'admin', EDITOR:'editor', USER:'user', GUEST:'guest' };
 
 // Users list loaded from the "Users" sheet tab
-let usersList = [];   // [{email, name, role, addedBy, dateAdded, schoolYear, avatar}]
-let usersSortKey = 'name';   // 'name' | 'email' | 'role' | 'year'
+let usersList = [];   // [{email, name, role, addedBy, dateAdded, schoolYear, avatar, lastName, classYear}]
+let usersSortKey = 'name';   // 'name' | 'email' | 'role' | 'year' | 'lastName' | 'classYear'
 let usersSortDir = 1;        // 1=asc, -1=desc
 
 let tokenClient;
@@ -2721,7 +2721,7 @@ async function loadUsersSheet(){
   usersList = [];
   try{
     const resp = await gapi.client.sheets.spreadsheets.values.get({
-      spreadsheetId: SHEET_ID, range: `${USERS_SHEET}!A2:G`
+      spreadsheetId: SHEET_ID, range: `${USERS_SHEET}!A2:I`
     });
     const rows = resp.result.values || [];
     usersList = rows.map(r=>({
@@ -2731,7 +2731,9 @@ async function loadUsersSheet(){
       addedBy:    r[3]||'',
       dateAdded:  r[4]||'',
       schoolYear: r[5]||'',
-      avatar:     r[6]||''
+      avatar:     r[6]||'',
+      lastName:   r[7]||'',
+      classYear:  r[8]||''
     })).filter(u=>u.email);
     sortUsersList();
   }catch(err){
@@ -2749,6 +2751,12 @@ function sortUsersList(){
     else if(usersSortKey==='email'){ va=a.email; vb=b.email; }
     else if(usersSortKey==='role'){ va=a.role; vb=b.role; }
     else if(usersSortKey==='year'){ va=a.schoolYear||''; vb=b.schoolYear||''; }
+    else if(usersSortKey==='lastName'){ va=(a.lastName||'').toLowerCase(); vb=(b.lastName||'').toLowerCase(); }
+    else if(usersSortKey==='classYear'){
+      const order={'FR':1,'SO':2,'JR':3,'SR':4};
+      va=order[(a.classYear||'').toUpperCase()]||9; vb=order[(b.classYear||'').toUpperCase()]||9;
+      if(va<vb) return -1*usersSortDir; if(va>vb) return 1*usersSortDir; return 0;
+    }
     if(va<vb) return -1*usersSortDir;
     if(va>vb) return 1*usersSortDir;
     return 0;
@@ -2793,11 +2801,11 @@ async function seedBootstrapUser(email, name){
   try{
     await ensureUsersSheetExists();
     await gapi.client.sheets.spreadsheets.values.append({
-      spreadsheetId: SHEET_ID, range: `${USERS_SHEET}!A:G`,
+      spreadsheetId: SHEET_ID, range: `${USERS_SHEET}!A:I`,
       valueInputOption:'RAW', insertDataOption:'INSERT_ROWS',
-      resource:{ values:[[email.toLowerCase(), name, ROLES.ADMIN, 'bootstrap', today, '', '']] }
+      resource:{ values:[[email.toLowerCase(), name, ROLES.ADMIN, 'bootstrap', today, '', '', '', '']] }
     });
-    usersList.push({ email:email.toLowerCase(), name, role:ROLES.ADMIN, addedBy:'bootstrap', dateAdded:today, schoolYear:'', avatar:'' });
+    usersList.push({ email:email.toLowerCase(), name, role:ROLES.ADMIN, addedBy:'bootstrap', dateAdded:today, schoolYear:'', avatar:'', lastName:'', classYear:'' });
   }catch(e){ console.warn('seedBootstrapUser:', e); }
 }
 
@@ -2814,9 +2822,9 @@ async function ensureUsersSheetExists(){
       });
       // Write header row
       await gapi.client.sheets.spreadsheets.values.update({
-        spreadsheetId: SHEET_ID, range: `${USERS_SHEET}!A1:G1`,
+        spreadsheetId: SHEET_ID, range: `${USERS_SHEET}!A1:I1`,
         valueInputOption:'RAW',
-        resource:{ values:[['Email','Name','Role','AddedBy','DateAdded','SchoolYear','Avatar']] }
+        resource:{ values:[['Email','Name','Role','AddedBy','DateAdded','SchoolYear','Avatar','LastName','ClassYear']] }
       });
     }
   }catch(e){ console.warn('ensureUsersSheetExists:', e); }
@@ -2840,12 +2848,12 @@ function closeUsersModal(){
 function renderUsersTable(){
   const tbody = document.getElementById('usersTableBody');
   // Update sortable header indicators
-  ['name','email','role','year'].forEach(k=>{
+  ['name','email','role','year','lastName','classYear'].forEach(k=>{
     const el=document.getElementById('usort-'+k);
     if(el) el.textContent = usersSortKey===k ? (usersSortDir===1?' ▲':' ▼') : '';
   });
   if(!usersList.length){
-    tbody.innerHTML=`<tr><td colspan="6" style="padding:16px;text-align:center;color:var(--text-dim)">No users added yet.</td></tr>`;
+    tbody.innerHTML=`<tr><td colspan="8" style="padding:16px;text-align:center;color:var(--text-dim)">No users added yet.</td></tr>`;
     return;
   }
   const roleColors={admin:'#E07070',editor:'#6898C8',user:'#6AAC80',guest:'#9070C0'};
@@ -2867,6 +2875,8 @@ function renderUsersTable(){
         </select>
       </td>
       <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem">${u.role!=='admin' ? safe(u.schoolYear||'—') : '<span style="opacity:.4">—</span>'}</td>
+      <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem">${safe(u.lastName||'—')}</td>
+      <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem;text-align:center">${u.classYear ? `<span style="font-weight:600;font-size:.8rem;padding:2px 6px;border-radius:4px;background:var(--surface-inset)">${safe(u.classYear.toUpperCase())}</span>` : '<span style="opacity:.4">—</span>'}</td>
       <td style="padding:8px 8px">
         ${u.email===currentUser?.email?.toLowerCase() ? '' :
           `<button onclick="removeUser(${i})" style="padding:3px 9px;border-radius:5px;border:none;background:rgba(201,64,64,.2);color:#E07070;cursor:pointer;font-size:.8rem" title="Remove user">✕</button>`
@@ -2880,11 +2890,15 @@ async function addUser(){
   const nameEl=document.getElementById('newUserName');
   const roleEl=document.getElementById('newUserRole');
   const yearEl=document.getElementById('newUserYear');
+  const lastNameEl=document.getElementById('newUserLastName');
+  const classYearEl=document.getElementById('newUserClassYear');
   const msgEl=document.getElementById('usersModalMsg');
   const email=emailEl.value.trim().toLowerCase();
   const name=nameEl.value.trim();
   const role=roleEl.value;
   const schoolYear=yearEl?yearEl.value.trim():'';
+  const lastName=lastNameEl?lastNameEl.value.trim():'';
+  const classYear=classYearEl?classYearEl.value:'';
   if(!email){ msgEl.style.color='#E07070'; msgEl.textContent='Please enter an email address.'; return; }
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ msgEl.style.color='#E07070'; msgEl.textContent='Please enter a valid email address.'; return; }
   if(usersList.find(u=>u.email===email)){ msgEl.style.color='#E07070'; msgEl.textContent='This email is already in the list.'; return; }
@@ -2895,13 +2909,16 @@ async function addUser(){
   try{
     await ensureUsersSheetExists();
     await gapi.client.sheets.spreadsheets.values.append({
-      spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A:G`,
+      spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A:I`,
       valueInputOption:'RAW', insertDataOption:'INSERT_ROWS',
-      resource:{ values:[[email, name, role, addedBy, today, schoolYear, '']] }
+      resource:{ values:[[email, name, role, addedBy, today, schoolYear, '', lastName, classYear]] }
     });
-    usersList.push({ email, name, role, addedBy, dateAdded:today, schoolYear, avatar:'' });
+    usersList.push({ email, name, role, addedBy, dateAdded:today, schoolYear, avatar:'', lastName, classYear });
     sortUsersList();
-    emailEl.value=''; nameEl.value=''; roleEl.value='user'; if(yearEl) yearEl.value='';
+    emailEl.value=''; nameEl.value=''; roleEl.value='user';
+    if(yearEl) yearEl.value='';
+    if(lastNameEl) lastNameEl.value='';
+    if(classYearEl) classYearEl.value='';
     msgEl.style.color='#6AAC80'; msgEl.textContent=`✅ ${email} added as ${role}.`;
     renderUsersTable();
   }catch(err){
@@ -3010,8 +3027,8 @@ async function importUsers(){
     for(let i=0;i<fresh.length;i+=200){
       const batch=fresh.slice(i,i+200);
       await gapi.client.sheets.spreadsheets.values.append({
-        spreadsheetId:SHEET_ID,range:`${USERS_SHEET}!A:G`,valueInputOption:'RAW',insertDataOption:'INSERT_ROWS',
-        resource:{values:batch.map(u=>[u.email,u.name,u.role,addedBy,today,'',''])}
+        spreadsheetId:SHEET_ID,range:`${USERS_SHEET}!A:I`,valueInputOption:'RAW',insertDataOption:'INSERT_ROWS',
+        resource:{values:batch.map(u=>[u.email,u.name,u.role,addedBy,today,'','','',''])}
       });
       added+=batch.length;
       preview.textContent=`Added ${added} of ${fresh.length} users…`;
@@ -3042,8 +3059,8 @@ async function removeUser(idx){
     const rowIdx=rows.findIndex(r=>(r[0]||'').toLowerCase()===u.email);
     if(rowIdx>0){
       await gapi.client.sheets.spreadsheets.values.update({
-        spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A${rowIdx+1}:G${rowIdx+1}`,
-        valueInputOption:'RAW', resource:{ values:[['','','','','','','']] }
+        spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A${rowIdx+1}:I${rowIdx+1}`,
+        valueInputOption:'RAW', resource:{ values:[['','','','','','','','','']] }
       });
     }
     usersList.splice(idx,1);
@@ -3139,16 +3156,16 @@ async function approvePending(rowNum, email, name, schoolYear){
   // Add to Users sheet
   await ensureUsersSheetExists();
   await gapi.client.sheets.spreadsheets.values.append({
-    spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A:G`,
+    spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A:I`,
     valueInputOption:'RAW', insertDataOption:'INSERT_ROWS',
-    resource:{ values:[[email, name, ROLES.USER, addedBy, today, schoolYear, '']] }
+    resource:{ values:[[email, name, ROLES.USER, addedBy, today, schoolYear, '', '', '']] }
   });
   // Mark as approved in Pending sheet
   await gapi.client.sheets.spreadsheets.values.update({
     spreadsheetId:SHEET_ID, range:`${PENDING_SHEET}!E${rowNum}`,
     valueInputOption:'RAW', resource:{ values:[['approved']] }
   });
-  usersList.push({email,name,role:ROLES.USER,addedBy,dateAdded:today,schoolYear,avatar:''});
+  usersList.push({email,name,role:ROLES.USER,addedBy,dateAdded:today,schoolYear,avatar:'',lastName:'',classYear:''});
   sortUsersList();
   await loadPendingSheet();
   renderPendingTable();
@@ -3358,6 +3375,14 @@ if('serviceWorker' in navigator){
           <input id="newUserEmail" type="email" placeholder="user@example.com" style="flex:1;min-width:160px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
           <input id="newUserName" type="text" placeholder="Display name" style="flex:1;min-width:120px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
           <input id="newUserYear" type="text" placeholder="Year (e.g. Jr)" style="width:90px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
+          <input id="newUserLastName" type="text" placeholder="Last name" style="width:110px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
+          <select id="newUserClassYear" style="width:80px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem">
+            <option value="">Class</option>
+            <option value="FR">FR</option>
+            <option value="SO">SO</option>
+            <option value="JR">JR</option>
+            <option value="SR">SR</option>
+          </select>
           <select id="newUserRole" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem">
             <option value="user" selected>User</option>
             <option value="editor">Editor</option>
@@ -3391,6 +3416,8 @@ if('serviceWorker' in navigator){
               <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer" onclick="setUsersSort('name')">Name / Email<span id="usort-name"> ▲</span></th>
               <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer" onclick="setUsersSort('role')">Role<span id="usort-role"></span></th>
               <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer" onclick="setUsersSort('year')">Year<span id="usort-year"></span></th>
+              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer" onclick="setUsersSort('lastName')">Last Name<span id="usort-lastName"></span></th>
+              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer" onclick="setUsersSort('classYear')">Class<span id="usort-classYear"></span></th>
               <th style="padding:7px 8px"></th>
             </tr>
           </thead>
