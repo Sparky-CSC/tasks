@@ -7,6 +7,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="manifest" href="/tasks/manifest.json">
+  <meta name="theme-color" content="#E8A020">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Theatre Tasks">
   <style>
     /* ── Token system: light mode base, dark mode override ── */
     :root{
@@ -476,6 +481,17 @@
   </style>
 </head>
 <body>
+  <!-- PWA Install Banner -->
+  <div id="pwaInstallBanner" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:10000;background:var(--surface-raised);border-top:1px solid var(--border);padding:12px 16px;align-items:center;gap:12px;box-shadow:0 -4px 16px rgba(0,0,0,.18)">
+    <span style="font-size:1.4rem">🎭</span>
+    <div style="flex:1;min-width:0">
+      <div style="font-weight:600;font-size:.9rem;color:var(--text)">Add to Home Screen</div>
+      <div style="font-size:.8rem;color:var(--text-dim)">Install Theatre Tasks for quick access</div>
+    </div>
+    <button onclick="pwaInstall()" style="padding:8px 16px;border-radius:8px;border:none;background:var(--amber);color:#fff;font-size:.85rem;font-weight:600;cursor:pointer;white-space:nowrap">Install</button>
+    <button onclick="pwaDismiss()" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:.85rem;cursor:pointer">✕</button>
+  </div>
+
   <div id="mainApp" class="container">
     <div class="header">
       <div class="header-left">
@@ -847,6 +863,11 @@
 const CLIENT_ID = '429266563329-677t97fuhed0v47p5odrfog71qhcqdh6.apps.googleusercontent.com';
 const API_KEY   = 'AIzaSyBgaa8xdZdWErS2zm0g-P15Gu-F-XBLc8A';
 const SHEET_ID  = '1YvrLnI_OYszHo-d2j44tMUaf7D8-NvVbDt0CEMRs1RI';
+
+// Optional: paste your Apps Script web app URL here to send automatic emails.
+// Leave blank to fall back to a mailto: popup instead.
+// Deploy instructions: see the comment block in sendRegistrationEmail() below.
+const NOTIFY_WEBHOOK_URL = '';
 const SCOPES    = [
   'https://www.googleapis.com/auth/spreadsheets',
   'https://www.googleapis.com/auth/userinfo.email',
@@ -3286,6 +3307,78 @@ async function submitRegistration(email, name, schoolYear, lastName='', classYea
   });
 }
 
+// ============================================================
+// REGISTRATION EMAIL NOTIFICATION
+// ============================================================
+// To enable automatic emails, create a Google Apps Script:
+//   1. Go to script.google.com → New project
+//   2. Paste this code:
+//
+//   function doPost(e) {
+//     var d = JSON.parse(e.postData.contents);
+//     MailApp.sendEmail({
+//       to: d.email,
+//       subject: d.subject,
+//       body: d.body
+//     });
+//     return ContentService.createTextOutput('ok');
+//   }
+//
+//   3. Deploy → New deployment → Web app
+//      Execute as: Me  |  Who has access: Anyone
+//   4. Copy the web app URL into NOTIFY_WEBHOOK_URL above.
+//
+async function sendRegistrationEmail(email, name, status){
+  const firstName = (name||'').split(' ')[0] || 'there';
+  const isApproved = status === 'approved';
+  const subject = isApproved
+    ? 'Theatre Task Board — Your account is approved!'
+    : 'Theatre Task Board — Registration update';
+  const body = isApproved
+    ? `Hi ${firstName},\n\nGreat news — your request to join the Theatre Task Board has been approved!\n\nYou can now sign in at:\nhttps://sparky-csc.github.io/tasks/\n\nJust click "Sign in with Google" using your Culver.edu account.\n\n-- Sparky --\nCulver-Stockton Theatre`
+    : `Hi ${firstName},\n\nThank you for your interest in the Theatre Task Board. Unfortunately your registration request was not approved at this time.\n\nIf you think this is a mistake, please contact Sparky (myork@culver.edu) directly.\n\n-- Sparky --\nCulver-Stockton Theatre`;
+
+  if(NOTIFY_WEBHOOK_URL){
+    // Automatic send via Apps Script webhook
+    try{
+      await fetch(NOTIFY_WEBHOOK_URL, {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ email, subject, body })
+      });
+    }catch(err){
+      console.warn('Email webhook failed, falling back to mailto:', err);
+      window.open(`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
+    }
+  } else {
+    // Fallback: open pre-filled mailto in a new tab
+    window.open(`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
+  }
+}
+
+// Broadcast approval/denial to any open tabs that belong to that registrant email
+function broadcastRegistrationStatus(email, status){
+  try{
+    const ch = new BroadcastChannel('reg-status');
+    ch.postMessage({ email: email.toLowerCase().trim(), status });
+    ch.close();
+  }catch(e){ /* BroadcastChannel not supported */ }
+  // Also send a push notification if Notification API is available
+  if('Notification' in window && Notification.permission==='granted'){
+    try{
+      const isApproved = status==='approved';
+      new Notification('🎭 Theatre Task Board', {
+        body: isApproved
+          ? `✅ Your request has been approved! You can now sign in.`
+          : `❌ Your registration request was not approved.`,
+        icon: '/tasks/icon-192.png',
+        tag: `reg-status-${email}`,
+        requireInteraction: true
+      });
+    }catch(e){ console.warn('Notification failed:', e); }
+  }
+}
+
 async function approvePending(rowNum, email, name, schoolYear, lastName='', classYear=''){
   if(!isAdmin) return;
   const today=new Date().toISOString().split('T')[0];
@@ -3307,16 +3400,23 @@ async function approvePending(rowNum, email, name, schoolYear, lastName='', clas
   await loadPendingSheet();
   renderPendingTable();
   renderUsersTable();
+  broadcastRegistrationStatus(email, 'approved');
+  sendRegistrationEmail(email, name, 'approved');
 }
 
 async function denyPending(rowNum, email){
   if(!isAdmin) return;
+  // Grab name before we mark as denied (for the email)
+  const reg = pendingRegistrations.find(r=>r._row===rowNum);
+  const name = reg?.name || '';
   await gapi.client.sheets.spreadsheets.values.update({
     spreadsheetId:SHEET_ID, range:`${PENDING_SHEET}!E${rowNum}`,
     valueInputOption:'RAW', resource:{ values:[['denied']] }
   });
   await loadPendingSheet();
   renderPendingTable();
+  broadcastRegistrationStatus(email, 'denied');
+  sendRegistrationEmail(email, name, 'denied');
 }
 
 function renderPendingTable(){
@@ -3386,6 +3486,68 @@ function checkRegisterParam(){
   document.getElementById('regOverlay').style.display='flex';
 }
 
+function showRegForm(){
+  document.getElementById('regStep1').style.display='';
+  document.getElementById('regStep2').style.display='none';
+  document.getElementById('regStep3').style.display='none';
+}
+
+async function checkRegStatus(){
+  // Look up the email currently in the form against the Pending and Users sheets
+  const email = (document.getElementById('regEmail')?.value||'').trim().toLowerCase();
+  if(!email){ showRegForm(); return; }
+  const step3 = document.getElementById('regStep3');
+  const icon = document.getElementById('regStatusIcon');
+  const title = document.getElementById('regStatusTitle');
+  const msg = document.getElementById('regStatusMsg');
+  document.getElementById('regStep1').style.display='none';
+  document.getElementById('regStep2').style.display='none';
+  step3.style.display='';
+  icon.textContent='⏳'; title.textContent='Checking…'; msg.textContent='';
+  try{
+    let waited=0;
+    while((!gapi?.client?.sheets) && waited<8000){
+      await new Promise(r=>setTimeout(r,400)); waited+=400;
+    }
+    if(!gapi?.client?.sheets){
+      icon.textContent='⚠️'; title.textContent='Not ready';
+      msg.textContent='Still loading. Please wait a moment and try again.'; return;
+    }
+    // Check Users sheet first (approved)
+    const usersResp = await gapi.client.sheets.spreadsheets.values.get({
+      spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A:A`
+    });
+    const userEmails = (usersResp.result.values||[]).map(r=>(r[0]||'').toLowerCase().trim());
+    if(userEmails.includes(email)){
+      icon.textContent='✅'; title.textContent='You\'re Approved!';
+      msg.textContent='Your account is active. Head to the Task Board and sign in with your Culver.edu Google account.';
+      return;
+    }
+    // Check Pending sheet
+    const pendResp = await gapi.client.sheets.spreadsheets.values.get({
+      spreadsheetId:SHEET_ID, range:`${PENDING_SHEET}!A:E`
+    });
+    const rows = (pendResp.result.values||[]).slice(1);
+    const myRow = rows.find(r=>(r[0]||'').toLowerCase().trim()===email);
+    if(!myRow){
+      icon.textContent='❓'; title.textContent='Not Found';
+      msg.textContent='We couldn\'t find a request for that email. Double-check the address or submit a new request.';
+      return;
+    }
+    const status = (myRow[4]||'pending').toLowerCase();
+    if(status==='denied' || status==='rejected'){
+      icon.textContent='❌'; title.textContent='Request Denied';
+      msg.textContent='Your request was not approved. Contact an admin if you think this was a mistake.';
+    } else {
+      icon.textContent='⏳'; title.textContent='Still Pending';
+      msg.textContent='Your request is in the queue. An admin will review it soon — check back later.';
+    }
+  }catch(err){
+    icon.textContent='⚠️'; title.textContent='Error';
+    msg.textContent='Could not check status: '+(err?.result?.error?.message||err?.message||'unknown error');
+  }
+}
+
 async function handleRegisterSubmit(){
   const emailEl=document.getElementById('regEmail');
   const firstEl=document.getElementById('regFirstName');
@@ -3420,10 +3582,9 @@ async function handleRegisterSubmit(){
     }
     const displayName = firstName + (lastName ? ' '+lastName : '');
     await submitRegistration(email, displayName, schoolYear, lastName, classYear);
-    msgEl.style.color='#6AAC80';
-    msgEl.textContent='✅ Request submitted! An admin will review it and you\'ll be able to sign in once approved.';
-    [emailEl,firstEl,lastEl,classYearEl,yearEl].forEach(el=>{ if(el) el.disabled=true; });
-    btn.disabled=true;
+    // Show submitted confirmation screen
+    document.getElementById('regStep1').style.display='none';
+    document.getElementById('regStep2').style.display='';
   }catch(err){
     msgEl.style.color='#E07070';
     msgEl.textContent='Error: '+(err?.result?.error?.message||err?.message||'unknown error');
@@ -3571,6 +3732,85 @@ if('serviceWorker' in navigator){
     }
   });
 }
+
+// ============================================================
+// BROADCAST CHANNEL — listen for approval/denial on register page
+// ============================================================
+(function(){
+  try{
+    const regChannel = new BroadcastChannel('reg-status');
+    regChannel.onmessage = function(e){
+      const { email, status } = e.data || {};
+      if(!email || !status) return;
+      // Check if we're on the register page and email matches
+      const regEmailEl = document.getElementById('regEmail');
+      const myEmail = (regEmailEl?.value||'').trim().toLowerCase();
+      if(myEmail && myEmail === email.toLowerCase()){
+        // Show the status in step 3
+        const icon = document.getElementById('regStatusIcon');
+        const title = document.getElementById('regStatusTitle');
+        const msg = document.getElementById('regStatusMsg');
+        if(icon && title && msg){
+          document.getElementById('regStep1').style.display='none';
+          document.getElementById('regStep2').style.display='none';
+          document.getElementById('regStep3').style.display='';
+          if(status==='approved'){
+            icon.textContent='✅';
+            title.textContent='You\'re Approved!';
+            msg.textContent='Your account is now active. Head back and sign in with your Culver.edu Google account.';
+          } else {
+            icon.textContent='❌';
+            title.textContent='Request Denied';
+            msg.textContent='Your request was not approved. Contact an admin if you think this was a mistake.';
+          }
+        }
+      }
+    };
+  }catch(e){ /* BroadcastChannel not supported */ }
+})();
+
+// ============================================================
+// PWA INSTALL PROMPT — "Add to Home Screen" on mobile
+// ============================================================
+let _pwaInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  _pwaInstallPrompt = e;
+  // Show install banner after a short delay
+  setTimeout(showPwaInstallBanner, 3000);
+});
+
+function showPwaInstallBanner(){
+  if(!_pwaInstallPrompt) return;
+  // Don't show if already dismissed this session
+  if(sessionStorage.getItem('pwa-banner-dismissed')) return;
+  // Don't show if already installed
+  if(window.matchMedia('(display-mode: standalone)').matches) return;
+  const banner = document.getElementById('pwaInstallBanner');
+  if(banner) banner.style.display='flex';
+}
+
+function pwaInstall(){
+  if(!_pwaInstallPrompt) return;
+  _pwaInstallPrompt.prompt();
+  _pwaInstallPrompt.userChoice.then(result => {
+    _pwaInstallPrompt = null;
+    document.getElementById('pwaInstallBanner').style.display='none';
+  });
+}
+
+function pwaDismiss(){
+  sessionStorage.setItem('pwa-banner-dismissed','1');
+  const banner = document.getElementById('pwaInstallBanner');
+  if(banner) banner.style.display='none';
+}
+
+window.addEventListener('appinstalled', () => {
+  _pwaInstallPrompt = null;
+  const banner = document.getElementById('pwaInstallBanner');
+  if(banner) banner.style.display='none';
+});
   </script>
 
   <!-- Users Management Modal -->
@@ -3696,45 +3936,72 @@ if('serviceWorker' in navigator){
   </div>
 
   <!-- Self-registration overlay (shown when ?register=1) -->
-  <div id="regOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:var(--surface-inset);align-items:center;justify-content:center;flex-direction:column">
-    <div style="max-width:400px;width:90%;padding:32px;border-radius:16px;border:1px solid var(--border);background:var(--surface);box-shadow:0 8px 32px rgba(0,0,0,.18)">
-      <div style="text-align:center;margin-bottom:20px">
-        <div style="font-size:2.5rem">🎭</div>
-        <h2 style="margin:8px 0 4px;font-size:1.3rem">Join the Task Board</h2>
-        <p style="font-size:.88rem;color:var(--text-dim);margin:0">Fill out this form — an admin will approve your request.</p>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:12px">
-        <input id="regEmail" type="email" placeholder="yourname@culver.edu" autocomplete="email"
-          style="padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.95rem;width:100%;box-sizing:border-box"/>
-        <div style="display:flex;gap:8px">
-          <input id="regFirstName" type="text" placeholder="First name" autocomplete="given-name"
-            style="flex:1;padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.95rem;box-sizing:border-box"/>
-          <input id="regLastName" type="text" placeholder="Last name" autocomplete="family-name"
-            style="flex:1;padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.95rem;box-sizing:border-box"/>
+  <div id="regOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);overflow-y:auto;-webkit-overflow-scrolling:touch">
+    <div style="min-height:100%;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box">
+
+      <!-- STEP 1: Registration form -->
+      <div id="regStep1" style="max-width:360px;width:100%;padding:28px 24px;border-radius:16px;border:1px solid var(--border);background:var(--surface);box-shadow:0 8px 32px rgba(0,0,0,.28)">
+        <div style="text-align:center;margin-bottom:20px">
+          <div style="font-size:2.5rem">🎭</div>
+          <h2 style="margin:8px 0 4px;font-size:1.25rem">Join the Task Board</h2>
+          <p style="font-size:.85rem;color:var(--text-dim);margin:0">An admin will approve your request.</p>
         </div>
-        <select id="regClassYear"
-          style="padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.95rem;width:100%;box-sizing:border-box">
-          <option value="">— Class year —</option>
-          <option value="FR">Freshman (FR)</option>
-          <option value="SO">Sophomore (SO)</option>
-          <option value="JR">Junior (JR)</option>
-          <option value="SR">Senior (SR)</option>
-          <option value="ADMIN">Staff / Faculty</option>
-        </select>
-        <select id="regYear"
-          style="padding:10px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.95rem;width:100%;box-sizing:border-box">
-          <option value="">— School year (optional) —</option>
-          <option value="2025-26">2025–26</option>
-          <option value="2026-27">2026–27</option>
-          <option value="2027-28">2027–28</option>
-          <option value="2028-29">2028–29</option>
-        </select>
-        <button id="regSubmitBtn" onclick="handleRegisterSubmit()"
-          style="padding:11px;border-radius:8px;border:none;background:var(--accent);color:#fff;font-size:.95rem;font-weight:600;cursor:pointer">
-          Request Access
-        </button>
-        <div id="regMsg" style="font-size:.85rem;min-height:1.4em;text-align:center"></div>
+        <div style="display:flex;flex-direction:column;gap:11px">
+          <input id="regEmail" type="email" placeholder="yourname@culver.edu" autocomplete="email"
+            style="padding:10px 13px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.93rem;width:100%;box-sizing:border-box"/>
+          <input id="regFirstName" type="text" placeholder="First name" autocomplete="given-name"
+            style="padding:10px 13px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.93rem;width:100%;box-sizing:border-box"/>
+          <input id="regLastName" type="text" placeholder="Last name" autocomplete="family-name"
+            style="padding:10px 13px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.93rem;width:100%;box-sizing:border-box"/>
+          <select id="regClassYear"
+            style="padding:10px 13px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.93rem;width:100%;box-sizing:border-box">
+            <option value="">— Class year —</option>
+            <option value="FR">Freshman (FR)</option>
+            <option value="SO">Sophomore (SO)</option>
+            <option value="JR">Junior (JR)</option>
+            <option value="SR">Senior (SR)</option>
+            <option value="ADMIN">Staff / Faculty</option>
+          </select>
+          <select id="regYear"
+            style="padding:10px 13px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.93rem;width:100%;box-sizing:border-box">
+            <option value="">— School year (optional) —</option>
+            <option value="2025-26">2025–26</option>
+            <option value="2026-27">2026–27</option>
+            <option value="2027-28">2027–28</option>
+            <option value="2028-29">2028–29</option>
+          </select>
+          <button id="regSubmitBtn" onclick="handleRegisterSubmit()"
+            style="margin-top:4px;padding:12px;border-radius:8px;border:none;background:var(--accent);color:#fff;font-size:.95rem;font-weight:700;cursor:pointer;letter-spacing:.01em">
+            Request Access
+          </button>
+          <div id="regMsg" style="font-size:.83rem;min-height:1.2em;text-align:center;color:#E07070"></div>
+        </div>
       </div>
+
+      <!-- STEP 2: Submitted confirmation -->
+      <div id="regStep2" style="display:none;max-width:360px;width:100%;padding:36px 24px;border-radius:16px;border:1px solid var(--border);background:var(--surface);box-shadow:0 8px 32px rgba(0,0,0,.28);text-align:center">
+        <div style="font-size:3rem;margin-bottom:12px">📬</div>
+        <h2 style="margin:0 0 10px;font-size:1.2rem">Request Submitted!</h2>
+        <p style="font-size:.88rem;color:var(--text-dim);margin:0 0 20px;line-height:1.5">Your request is waiting for an admin to review it. You'll be able to sign in once it's approved.</p>
+        <div style="background:var(--surface-inset);border-radius:10px;padding:14px;font-size:.83rem;color:var(--text-dim);line-height:1.6;margin-bottom:20px">
+          Already submitted and want to check your status?<br>
+          <strong style="color:var(--text)">Come back to this page</strong> — it will show you the latest update.
+        </div>
+        <button onclick="checkRegStatus()" style="padding:10px 20px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.88rem;cursor:pointer">
+          Check Status Again
+        </button>
+      </div>
+
+      <!-- STEP 3: Status check result (approved / denied / pending) -->
+      <div id="regStep3" style="display:none;max-width:360px;width:100%;padding:36px 24px;border-radius:16px;border:1px solid var(--border);background:var(--surface);box-shadow:0 8px 32px rgba(0,0,0,.28);text-align:center">
+        <div id="regStatusIcon" style="font-size:3rem;margin-bottom:12px">⏳</div>
+        <h2 id="regStatusTitle" style="margin:0 0 10px;font-size:1.2rem">Still Pending</h2>
+        <p id="regStatusMsg" style="font-size:.88rem;color:var(--text-dim);margin:0 0 20px;line-height:1.5"></p>
+        <button onclick="showRegForm()" style="padding:10px 20px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.88rem;cursor:pointer">
+          ← Back
+        </button>
+      </div>
+
     </div>
   </div>
 
