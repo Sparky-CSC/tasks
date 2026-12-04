@@ -2753,8 +2753,8 @@ function sortUsersList(){
     else if(usersSortKey==='year'){ va=a.schoolYear||''; vb=b.schoolYear||''; }
     else if(usersSortKey==='lastName'){ va=(a.lastName||'').toLowerCase(); vb=(b.lastName||'').toLowerCase(); }
     else if(usersSortKey==='classYear'){
-      const order={'FR':1,'SO':2,'JR':3,'SR':4};
-      va=order[(a.classYear||'').toUpperCase()]||9; vb=order[(b.classYear||'').toUpperCase()]||9;
+      const order={'ADMIN':0,'FR':1,'SO':2,'JR':3,'SR':4};
+      va=order[(a.classYear||'').toUpperCase()]??9; vb=order[(b.classYear||'').toUpperCase()]??9;
       if(va<vb) return -1*usersSortDir; if(va>vb) return 1*usersSortDir; return 0;
     }
     if(va<vb) return -1*usersSortDir;
@@ -2853,7 +2853,7 @@ function renderUsersTable(){
     if(el) el.textContent = usersSortKey===k ? (usersSortDir===1?' ▲':' ▼') : '';
   });
   if(!usersList.length){
-    tbody.innerHTML=`<tr><td colspan="8" style="padding:16px;text-align:center;color:var(--text-dim)">No users added yet.</td></tr>`;
+    tbody.innerHTML=`<tr><td colspan="7" style="padding:16px;text-align:center;color:var(--text-dim)">No users added yet.</td></tr>`;
     return;
   }
   const roleColors={admin:'#E07070',editor:'#6898C8',user:'#6AAC80',guest:'#9070C0'};
@@ -2877,10 +2877,30 @@ function renderUsersTable(){
       <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem">${u.role!=='admin' ? safe(u.schoolYear||'—') : '<span style="opacity:.4">—</span>'}</td>
       <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem">${safe(u.lastName||'—')}</td>
       <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem;text-align:center">${u.classYear ? `<span style="font-weight:600;font-size:.8rem;padding:2px 6px;border-radius:4px;background:var(--surface-inset)">${safe(u.classYear.toUpperCase())}</span>` : '<span style="opacity:.4">—</span>'}</td>
-      <td style="padding:8px 8px">
+      <td style="padding:8px 6px;white-space:nowrap">
+        <button onclick="editUser(${i})" id="edit-btn-${i}" style="padding:3px 8px;border-radius:5px;border:none;background:rgba(100,152,200,.18);color:#6898C8;cursor:pointer;font-size:.8rem;margin-right:4px" title="Edit user">✏️</button>
         ${u.email===currentUser?.email?.toLowerCase() ? '' :
           `<button onclick="removeUser(${i})" style="padding:3px 9px;border-radius:5px;border:none;background:rgba(201,64,64,.2);color:#E07070;cursor:pointer;font-size:.8rem" title="Remove user">✕</button>`
         }
+      </td>
+    </tr>
+    <tr id="edit-row-${i}" style="display:none;background:var(--surface-inset)">
+      <td colspan="7" style="padding:10px 12px">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+          <input id="edit-name-${i}" type="text" value="${safe(u.name)}" placeholder="Display name" style="width:140px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.88rem"/>
+          <input id="edit-lastname-${i}" type="text" value="${safe(u.lastName)}" placeholder="Last name" style="width:120px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.88rem"/>
+          <input id="edit-year-${i}" type="text" value="${safe(u.schoolYear)}" placeholder="Year (e.g. Jr)" style="width:90px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.88rem"/>
+          <select id="edit-classyear-${i}" style="width:100px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.88rem">
+            <option value="" ${!u.classYear?'selected':''}>Class</option>
+            <option value="ADMIN" ${u.classYear==='ADMIN'?'selected':''}>ADMIN</option>
+            <option value="FR" ${u.classYear==='FR'?'selected':''}>FR</option>
+            <option value="SO" ${u.classYear==='SO'?'selected':''}>SO</option>
+            <option value="JR" ${u.classYear==='JR'?'selected':''}>JR</option>
+            <option value="SR" ${u.classYear==='SR'?'selected':''}>SR</option>
+          </select>
+          <button onclick="saveUserEdit(${i})" style="padding:5px 14px;border-radius:7px;border:none;background:#6AAC80;color:#fff;cursor:pointer;font-size:.88rem;font-weight:600">Save</button>
+          <button onclick="cancelUserEdit(${i})" style="padding:5px 11px;border-radius:7px;border:none;background:var(--border);color:var(--text);cursor:pointer;font-size:.88rem">Cancel</button>
+        </div>
       </td>
     </tr>`).join('');
 }
@@ -3096,6 +3116,73 @@ async function changeUserRole(idx, newRole){
     document.getElementById('usersModalMsg').textContent='Error: '+(err?.result?.error?.message||err?.message||JSON.stringify(err));
   }
 }
+
+function editUser(idx){
+  // Close any other open edit rows first
+  document.querySelectorAll('[id^="edit-row-"]').forEach(r=>{
+    if(r.id!=='edit-row-'+idx) r.style.display='none';
+  });
+  const row=document.getElementById('edit-row-'+idx);
+  if(!row) return;
+  row.style.display = row.style.display==='none' ? '' : 'none';
+}
+
+function cancelUserEdit(idx){
+  const row=document.getElementById('edit-row-'+idx);
+  if(row) row.style.display='none';
+}
+
+async function saveUserEdit(idx){
+  const u=usersList[idx];
+  if(!u) return;
+  const name=(document.getElementById('edit-name-'+idx)?.value||'').trim();
+  const lastName=(document.getElementById('edit-lastname-'+idx)?.value||'').trim();
+  const schoolYear=(document.getElementById('edit-year-'+idx)?.value||'').trim();
+  const classYear=document.getElementById('edit-classyear-'+idx)?.value||'';
+  const msgEl=document.getElementById('usersModalMsg');
+  msgEl.style.color='var(--text-dim)'; msgEl.textContent='Saving…';
+  try{
+    const resp=await gapi.client.sheets.spreadsheets.values.get({
+      spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A:A`
+    });
+    const rows=resp.result.values||[];
+    const rowIdx=rows.findIndex(r=>(r[0]||'').toLowerCase()===u.email);
+    if(rowIdx>0){
+      // Write B(name), F(schoolYear), H(lastName), I(classYear) — update each column range
+      // Easier: write the full A:I row to preserve email/role/addedBy/dateAdded/avatar
+      await gapi.client.sheets.spreadsheets.values.update({
+        spreadsheetId:SHEET_ID,
+        range:`${USERS_SHEET}!B${rowIdx+1}`,
+        valueInputOption:'RAW', resource:{ values:[[name]] }
+      });
+      await gapi.client.sheets.spreadsheets.values.update({
+        spreadsheetId:SHEET_ID,
+        range:`${USERS_SHEET}!F${rowIdx+1}`,
+        valueInputOption:'RAW', resource:{ values:[[schoolYear]] }
+      });
+      await gapi.client.sheets.spreadsheets.values.update({
+        spreadsheetId:SHEET_ID,
+        range:`${USERS_SHEET}!H${rowIdx+1}:I${rowIdx+1}`,
+        valueInputOption:'RAW', resource:{ values:[[lastName, classYear]] }
+      });
+    }
+    usersList[idx].name=name;
+    usersList[idx].lastName=lastName;
+    usersList[idx].schoolYear=schoolYear;
+    usersList[idx].classYear=classYear;
+    sortUsersList();
+    cancelUserEdit(idx);
+    msgEl.style.color='#6AAC80'; msgEl.textContent=`✅ ${u.email} updated.`;
+    renderUsersTable();
+  }catch(err){
+    msgEl.style.color='#E07070';
+    msgEl.textContent='Error: '+(err?.result?.error?.message||err?.message||JSON.stringify(err));
+  }
+}
+
+window.editUser=editUser;
+window.cancelUserEdit=cancelUserEdit;
+window.saveUserEdit=saveUserEdit;
 
 // ============================================================
 // PENDING REGISTRATIONS (self-registration via QR)
@@ -3376,8 +3463,9 @@ if('serviceWorker' in navigator){
           <input id="newUserName" type="text" placeholder="Display name" style="flex:1;min-width:120px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
           <input id="newUserYear" type="text" placeholder="Year (e.g. Jr)" style="width:90px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
           <input id="newUserLastName" type="text" placeholder="Last name" style="width:110px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
-          <select id="newUserClassYear" style="width:80px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem">
+          <select id="newUserClassYear" style="width:90px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem">
             <option value="">Class</option>
+            <option value="ADMIN">ADMIN</option>
             <option value="FR">FR</option>
             <option value="SO">SO</option>
             <option value="JR">JR</option>
