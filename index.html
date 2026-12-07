@@ -1020,7 +1020,11 @@ function parseJwt(token){
 }
 function parseDue(dueStr){
   if(!dueStr) return null;
-  const d = new Date(dueStr);
+  // A bare "YYYY-MM-DD" is read by browsers as midnight UTC, which is the evening before in
+  // Missouri: due dates showed a day early and tasks due today counted as overdue. Read it as
+  // local midnight instead. Dates with a time ("YYYY-MM-DDTHH:MM") are already local.
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(dueStr).trim());
+  const d = m ? new Date(+m[1], +m[2]-1, +m[3]) : new Date(dueStr);
   return isNaN(d.getTime()) ? null : d;
 }
 function formatDueDisplay(dueStr){
