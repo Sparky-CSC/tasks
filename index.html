@@ -308,6 +308,7 @@
     .comment-author{font-weight:600;color:var(--amber);margin-bottom:3px;font-size:.85em}
     .comment-text{color:var(--text-dim)}
     .comment-input-group{display:flex;gap:7px;margin-top:7px}
+    .kiosk-noauth .comment-input-group,.kiosk-noauth #printAutoAssign,.kiosk-noauth label:has(#printAutoAssign){display:none}
     .comment-input{
       flex:1;padding:7px 10px;border:1px solid var(--border);
       border-radius:5px;font-size:.85em;
@@ -881,6 +882,105 @@ const BOOTSTRAP_ADMINS = ['myork@culver.edu','hheaton@culver.edu','dlane@culver.
 // Role constants
 const ROLES = { ADMIN:'admin', EDITOR:'editor', USER:'user', GUEST:'guest' };
 
+// ---------- Kiosk mode ----------
+// The TaskKiosk tablet app opens this page with ?kiosk=1 (remembered; ?kiosk=0 turns it off).
+// Receipts then go straight to the tablet's built-in print bridge on an 80 mm printer.
+// With a kiosk API (a Google Apps Script web app plus its private key, handed over by TaskKiosk in
+// the address's #fragment), the kiosk needs NO Google sign-in: it can only read tasks, check them
+// off and mark them in progress. Editing, deleting and admin stay sign-in-only.
+const KIOSK_BRIDGE_URL = 'http://127.0.0.1:8765/print';
+const KIOSK = (()=>{
+  try{
+    const p = new URLSearchParams(location.search);
+    if(p.has('kiosk')) localStorage.setItem('kioskMode', p.get('kiosk')==='0' ? '0' : '1');
+    const h = new URLSearchParams(location.hash.slice(1));
+    if(h.has('kapi') || h.has('kkey')){
+      if(h.get('kapi')) localStorage.setItem('kioskApi', h.get('kapi'));
+      if(h.get('kkey')) localStorage.setItem('kioskKey', h.get('kkey'));
+      history.replaceState(null, '', location.pathname + location.search); // keep the key out of view
+    }
+    return localStorage.getItem('kioskMode') === '1';
+  }catch(e){ return false; }
+})();
+const KIOSK_API = KIOSK ? (localStorage.getItem('kioskApi') || '') : '';
+const KIOSK_KEY = KIOSK ? (localStorage.getItem('kioskKey') || '') : '';
+const KIOSK_NOAUTH = !!(KIOSK_API && KIOSK_KEY);
+
+async function kioskApi(action, data){
+  if(action === 'tasks'){
+    const url = KIOSK_API + (KIOSK_API.includes('?') ? '&' : '?') + 'action=tasks&key=' + encodeURIComponent(KIOSK_KEY);
+    const r = await fetch(url, { cache:'no-store' });
+    const j = await r.json();
+    if(!j.ok) throw new Error(j.error || 'Kiosk API error');
+    if(j.kiosk && currentUser && currentUser.name !== j.kiosk){
+      currentUser.name = j.kiosk;                       // this tablet's name, e.g. "Kiosk 1"
+      setHeaderUserUI({ name: j.kiosk, isAdmin:false });
+    }
+    return j;
+  }
+  // text/plain keeps this a "simple" request, which Apps Script web apps accept from any page.
+  const r = await fetch(KIOSK_API, {
+    method:'POST',
+    headers:{ 'Content-Type':'text/plain;charset=utf-8' },
+    body: JSON.stringify({ ...data, action, key: KIOSK_KEY })
+  });
+  const j = await r.json();
+  if(!j.ok) throw new Error(j.error || 'Kiosk API error');
+  return j;
+}
+
+function kioskStartNoAuth(){
+  currentUser = { name:'Kiosk', email:'' };
+  currentRole = ROLES.USER;
+  isAdmin = false; isEditor = false; canComplete = true;
+  document.body.classList.add('kiosk-noauth');
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('mainContent').style.display = 'block';
+  setHeaderUserUI({ name:'To-Do Kiosk', isAdmin:false });
+  const so = document.querySelector('.sign-out-btn'); if(so) so.style.display = 'none';
+  const createButton = document.getElementById('createBtn'); if(createButton) createButton.style.display = 'none';
+  const bulkBtn = document.getElementById('bulkModeBtn'); if(bulkBtn) bulkBtn.style.display = 'none';
+  toggleMobileFab(false);
+  loadTasks();
+}
+
+function applyKioskPrinterDefaults(){
+  if(!KIOSK) return;
+  let s={}; try{ s=JSON.parse(localStorage.getItem('printerSettings')||'{}'); }catch(e){}
+  s.method = 'bridge';
+  s.bridgeUrl = KIOSK_BRIDGE_URL;
+  if(s.receiptWidth!=='58' && s.receiptWidth!=='80') s.receiptWidth = '80';
+  if(!s.receiptTitle) s.receiptTitle = 'Theatre To-Do List';
+  if(!s.receiptScope) s.receiptScope = 'filtered';
+  localStorage.setItem('printerSettings', JSON.stringify(s));
+}
+applyKioskPrinterDefaults();
+
+// Kiosk WITH Google sign-in (no kiosk API set): Google's sign-in popup only opens from a tap, so
+// renewals wait for the next tap anywhere, with a small reminder bar.
+function kioskArmTokenRefresh(message){
+  let bar = document.getElementById('kioskTapBar');
+  if(!bar){
+    bar = document.createElement('div');
+    bar.id = 'kioskTapBar';
+    bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:20000;padding:14px;text-align:center;font-weight:600;background:#E0A526;color:#1F2433;font-size:1.05rem';
+    document.body.appendChild(bar);
+  }
+  bar.textContent = '👆 ' + (message || 'Tap anywhere to keep the list up to date');
+  if(window._kioskTapArmed) return;
+  window._kioskTapArmed = true;
+  document.addEventListener('pointerdown', ()=>{
+    window._kioskTapArmed = false;
+    if(!tokenClient) return;
+    const hint = localStorage.getItem('loginHint') || '';
+    tokenClient.requestAccessToken({ prompt: '', login_hint: hint || undefined });
+  }, { capture:true, once:true });
+}
+function kioskClearTapBar(){
+  const bar = document.getElementById('kioskTapBar');
+  if(bar) bar.remove();
+}
+
 // Users list loaded from the "Users" sheet tab
 let usersList = [];   // [{email, name, role, addedBy, dateAdded, schoolYear, avatar, lastName, classYear}]
 let usersSortKey = 'name';   // 'name' | 'email' | 'role' | 'year' | 'lastName' | 'classYear'
@@ -956,12 +1056,14 @@ function gsiIdLoaded(){ oneTapReady = true; tryStartAuthFlow(); }
 
 // ---------- Bootstrap auth decision ----------
 function tryStartAuthFlow(){
+  if(KIOSK_NOAUTH) return;            // no-sign-in kiosk: never start Google sign-in
   if(!gapiReady || !gisReady || !oneTapReady) return;
 
   const remembered = localStorage.getItem('rememberMe') === 'true';
   const loginHint = localStorage.getItem('loginHint') || '';
 
   if(remembered){
+    if(KIOSK){ kioskArmTokenRefresh('Tap anywhere to load the to-do list'); return; }
     tokenClient.requestAccessToken({ prompt: '', login_hint: loginHint || undefined });
     return;
   }
@@ -1007,6 +1109,7 @@ function onTokenResponse(rsp){
     return;
   }
   accessToken = rsp.access_token;
+  kioskClearTapBar();
   scheduleTokenRefresh(45*60*1000);
   onSignInSuccess();
 }
@@ -1017,6 +1120,7 @@ function scheduleTokenRefresh(ms){
   if(!remembered) return;
   const hint = localStorage.getItem('loginHint') || '';
   refreshTimer = setTimeout(() => {
+    if(KIOSK){ kioskArmTokenRefresh(); return; }
     tokenClient.requestAccessToken({ prompt: '', login_hint: hint || undefined });
   }, ms);
 }
@@ -1140,14 +1244,16 @@ function showLogin(){
 
 // ---------- Sheets + UI ----------
 async function loadTasks(){
-  if(!accessToken) return;
+  if(!accessToken && !KIOSK_NOAUTH) return;
   const todoList = document.getElementById('todoList');
   todoList.innerHTML = '<div class="loading">Loading tasks...</div>';
   try{
-    const response = await gapi.client.sheets.spreadsheets.values.get({
-      spreadsheetId: SHEET_ID, range: 'Untitled!A2:P'
-    });
-    const rows = response.result.values || [];
+    const rows = KIOSK_NOAUTH
+      ? ((await kioskApi('tasks')).rows || [])
+      : ((await gapi.client.sheets.spreadsheets.values.get({
+          spreadsheetId: SHEET_ID, range: 'Untitled!A2:P'
+        })).result.values || []);
+    if(KIOSK_NOAUTH) window._kioskCompletedCount = rows.filter(r=>r[6]==='TRUE').length;
     // Sheet columns: A=Task B=Description C=Priority D=DueDate E=DueTime
     //   F=AssignedTo G=Completed H=CompletedBy I=DateCompleted J=Notify
     //   K=NotificationEmails L=Category M=Comments N=ReminderInterval O=Status P=Workers
@@ -1276,6 +1382,13 @@ function applyFilters(){
 }
 
 function updateStats(){
+  if(KIOSK_NOAUTH){
+    const completed = window._kioskCompletedCount || 0;
+    document.getElementById('totalTasks').textContent = allTasks.length + completed;
+    document.getElementById('completedTasks').textContent = completed;
+    document.getElementById('pendingTasks').textContent = allTasks.length;
+    return;
+  }
   gapi.client.sheets.spreadsheets.values.get({ spreadsheetId:SHEET_ID, range:'Untitled!G2:G' })
     .then(res=>{
       const col=res.result.values||[];
@@ -1328,6 +1441,7 @@ function renderTasks(){
                 ${isAdmin ? `<button class="btn btn-small btn-danger" onclick="deleteTask(${t.id})">🗑️ Delete</button>` : ''}
                 ${canComplete ? `<button class="btn btn-small ${t.status==='IN_PROGRESS'?'btn-warning':''}" onclick="markInProgress(${t.id})" title="Mark as In Progress">🔄 ${t.status==='IN_PROGRESS'?'In Progress':'Working on it'}</button>` : ''}
                 <button class="btn btn-small" onclick="toggleComments(${t.id})">💬 Comments</button>
+                <button class="btn btn-small" onclick="event.stopPropagation();printSingleTask(${t.id})" title="Print this task as a receipt">🖨️ Print</button>
               </div>
               <div class="comments-section" id="comments-${t.id}" style="display:none;">
                 ${comments.map(c=>`
@@ -1367,15 +1481,20 @@ async function toggleTask(taskId){
     if(!workers.some(w=>w.name===workerName && w.action==='completed')){
       workers.push({ name:workerName, initials, date:today, action:'completed' });
     }
-    await gapi.client.sheets.spreadsheets.values.update({
-      spreadsheetId:SHEET_ID, range:`Untitled!G${taskId}:I${taskId}`, valueInputOption:'RAW',
-      resource:{ values:[['TRUE', initials, today]] }
-    });
-    await gapi.client.sheets.spreadsheets.values.update({
-      spreadsheetId:SHEET_ID, range:`Untitled!P${taskId}`, valueInputOption:'RAW',
-      resource:{ values:[[JSON.stringify(workers)]] }
-    });
-    if(task){ task.workers = workers; }
+    if(KIOSK_NOAUTH){
+      const r = await kioskApi('complete', { row:taskId, task: task ? task.task : null, initials });
+      if(task && r.workers) task.workers = r.workers;
+    } else {
+      await gapi.client.sheets.spreadsheets.values.update({
+        spreadsheetId:SHEET_ID, range:`Untitled!G${taskId}:I${taskId}`, valueInputOption:'RAW',
+        resource:{ values:[['TRUE', initials, today]] }
+      });
+      await gapi.client.sheets.spreadsheets.values.update({
+        spreadsheetId:SHEET_ID, range:`Untitled!P${taskId}`, valueInputOption:'RAW',
+        resource:{ values:[[JSON.stringify(workers)]] }
+      });
+      if(task){ task.workers = workers; }
+    }
     if(task && task.notify && task.notificationEmails) sendNotification(task, initials, today);
     const idx=allTasks.findIndex(t=>t.id===taskId); if(idx!==-1) allTasks.splice(idx,1);
     const item=document.querySelector(`[data-id="${taskId}"]`);
@@ -1456,6 +1575,16 @@ async function markInProgress(taskId){
   const task = allTasks.find(t=>t.id===taskId);
   if(!task) return;
   const newStatus = task.status==='IN_PROGRESS' ? '' : 'IN_PROGRESS';
+  if(KIOSK_NOAUTH){
+    try{
+      const who = (document.getElementById(`initials-${taskId}`)?.value || '').trim().toUpperCase() || 'Kiosk';
+      const r = await kioskApi('progress', { row:taskId, task:task.task, name:who });
+      task.status = r.status;
+      if(r.workers) task.workers = r.workers;
+      renderTasks();
+    }catch(err){ alert('Could not update: '+err.message); loadTasks(); }
+    return;
+  }
   try{
     await gapi.client.sheets.spreadsheets.values.update({
       spreadsheetId:SHEET_ID, range:`Untitled!O${taskId}`, valueInputOption:'RAW',
@@ -1718,6 +1847,7 @@ function toggleEmailInput(){
   if(cb.checked){ group.classList.add('active'); } else { group.classList.remove('active'); notificationEmails=[]; document.getElementById('emailTags').innerHTML=''; }
 }
 document.addEventListener('DOMContentLoaded', ()=>{
+  if(KIOSK_NOAUTH) kioskStartNoAuth();
   const emailInput=document.getElementById('notificationEmails');
   if(emailInput){ emailInput.addEventListener('keypress',e=>{ if(e.key==='Enter'){ e.preventDefault(); addEmailTag(); } }); }
   checkRegisterParam();
@@ -1859,7 +1989,7 @@ async function confirmPrintWho(){
   if(!printerName){ alert('Please enter your name.'); showPrintWhoDialog(); return; }
 
   // Auto-assign unassigned tasks to the printer
-  if(autoAssign){
+  if(autoAssign && !KIOSK_NOAUTH){
     const unassigned = allTasks.filter(t=>!t.assignedTo);
     for(const task of unassigned){
       try{
@@ -1890,6 +2020,11 @@ async function confirmPrintWho(){
   window._printTaskOverride = printTasks;
   window._printPrinterName = printerName;
 
+  if(KIOSK){
+    applyKioskPrinterDefaults();
+    printReceipt();
+    return;
+  }
   loadPrinterSettingsToUI();
   document.getElementById('printerModal').style.display='block';
 }
@@ -2103,6 +2238,86 @@ function printViaBrowser(data){
   setTimeout(()=>{ preview.style.display='none'; preview.textContent=''; }, 1000);
 }
 
+// Chrome asks before a website reaches this device or the local network ("Local Network Access").
+function bridgeAddressSpace(url){
+  try{
+    const h = new URL(url).hostname;
+    if(h==='localhost' || h==='127.0.0.1' || h==='[::1]') return 'loopback';
+    if(/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || h.endsWith('.local')) return 'local';
+  }catch(e){}
+  return undefined;
+}
+
+// --- Single-task receipt ---
+function buildSingleReceiptData(t){
+  let s={}; try{ s=JSON.parse(localStorage.getItem('printerSettings')||'{}'); }catch(e){}
+  const title = s.receiptTitle || 'Theatre To-Do List';
+  const colsMap = { '58':32, '80':48, 'letter':72, 'legal':72, 'a4':70, '4x6':40, '5x7':48, '8x10':66, 'custom':60 };
+  const cols = colsMap[s.receiptWidth||'letter'] ?? 72;
+  const line = '─'.repeat(cols), dline = '═'.repeat(cols);
+  const center = str => ' '.repeat(Math.max(0,Math.floor((cols-str.length)/2))) + str;
+  const plain = v => String(v||'').replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+  const wrap = (str, indent) => {
+    const pad = ' '.repeat(indent), avail = cols - indent, out = [];
+    plain(str).split(/\r?\n/).forEach(par=>{
+      let cur='';
+      par.split(' ').forEach(w=>{
+        if((cur+' '+w).trim().length<=avail) cur=(cur+' '+w).trim();
+        else { if(cur) out.push(pad+cur); cur=w; }
+      });
+      out.push(pad+cur);
+    });
+    return out;
+  };
+  const now = new Date();
+  const rows = [];
+  rows.push(dline);
+  rows.push(center(title));
+  rows.push(center(now.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})+'  '+now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})));
+  rows.push(dline);
+  const pri = {High:'▲ HIGH PRIORITY',Medium:'● MEDIUM PRIORITY',Low:'▼ LOW PRIORITY'}[t.priority] || (t.priority||'');
+  if(pri) rows.push(center(`[ ${pri} ]`));
+  rows.push('');
+  wrap(t.task, 0).forEach(r=>rows.push(r));
+  rows.push(line);
+  if(t.status==='IN_PROGRESS') rows.push('Status:   In progress');
+  if(t.dueDate) rows.push('Due:      '+formatDueDisplay(t.dueDate) + (isOverdue(t.dueDate) ? '  (OVERDUE)' : ''));
+  if(t.assignedTo) wrap('Assigned: '+t.assignedTo, 0).forEach(r=>rows.push(r));
+  if(t.category) rows.push('Category: '+plain(t.category));
+  if(t.createdBy) rows.push('From:     '+plain(t.createdBy));
+  if(t.description){
+    rows.push(line);
+    wrap(t.description, 0).forEach(r=>rows.push(r));
+  }
+  let comments=[]; try{ comments = t.comments ? JSON.parse(t.comments) : []; }catch(e){}
+  if(comments.length){
+    rows.push(line);
+    rows.push('Comments:');
+    comments.slice(-3).forEach(c=>wrap(`${plain(c.author)}: ${plain(c.text)}`, 2).forEach(r=>rows.push(r)));
+  }
+  rows.push(line);
+  rows.push('');
+  rows.push('[ ] Done by: _______________  Date: ______');
+  rows.push('');
+  rows.push(center('Printed by ' + (currentUser?.name || 'kiosk')));
+  rows.push(dline);
+  rows.push('');rows.push('');rows.push('');
+  return { plain: rows.join('\n'), lines: rows, cols, title };
+}
+
+async function printSingleTask(taskId){
+  const t = allTasks.find(x=>x.id===taskId) || tasks.find(x=>x.id===taskId);
+  if(!t){ alert('That task is no longer on the list. Refresh and try again.'); return; }
+  applyKioskPrinterDefaults();
+  let s={}; try{ s=JSON.parse(localStorage.getItem('printerSettings')||'{}'); }catch(e){}
+  const data = buildSingleReceiptData(t);
+  if(s.method==='bridge' && s.bridgeUrl){
+    await printViaBridge(data, s);
+  } else {
+    printViaBrowser(data);
+  }
+}
+
 // --- Network bridge print ---
 async function printViaBridge(data, settings){
   const statusEl = document.getElementById('bridgeStatus');
@@ -2122,12 +2337,15 @@ async function printViaBridge(data, settings){
     const res = await fetch(settings.bridgeUrl, {
       method:'POST',
       headers,
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      targetAddressSpace: bridgeAddressSpace(settings.bridgeUrl)
     });
     if(res.ok){
       msg.textContent='✅ Sent to receipt printer!';
     } else {
-      msg.textContent=`⚠️ Printer error: HTTP ${res.status}`;
+      let detail = `HTTP ${res.status}`;
+      try{ const j = await res.json(); if(j && j.error) detail = j.error; }catch(e){}
+      msg.textContent=`⚠️ Printer: ${detail}`;
       msg.style.background='#ffebee'; msg.style.color='#c62828';
     }
   }catch(err){
@@ -2741,7 +2959,7 @@ window.broadcastRegistrationStatus=broadcastRegistrationStatus;
 window.sendRegistrationEmail=sendRegistrationEmail;
 
 // auto-refresh tasks (if signed in)
-setInterval(()=>{ if(accessToken) loadTasks(); }, 120000);
+setInterval(()=>{ if(accessToken || KIOSK_NOAUTH) loadTasks(); }, 120000);
 
 // auto-check pending registrations for admins (every 2 min)
 let _lastPendingCount = 0;
