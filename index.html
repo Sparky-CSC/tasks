@@ -562,6 +562,7 @@
       <div class="stats" id="stats">
         <div class="stat-item stat-click" onclick="openStatsModal('total')" title="See all tasks"><div class="stat-number" id="totalTasks">0</div><div class="stat-label">Total Tasks</div></div>
         <div class="stat-item stat-click" onclick="openStatsModal('completed')" title="See completed tasks"><div class="stat-number" id="completedTasks">0</div><div class="stat-label">Completed</div></div>
+        <div class="stat-item stat-click" onclick="openStatsModal('progress')" title="See tasks in progress"><div class="stat-number" id="progressTasks">0</div><div class="stat-label">In Progress</div></div>
         <div class="stat-item stat-click" onclick="openStatsModal('pending')" title="See pending tasks"><div class="stat-number" id="pendingTasks">0</div><div class="stat-label">Pending</div></div>
       </div>
 
@@ -628,9 +629,10 @@
         <span class="close" onclick="closeStatsModal()">&times;</span>
       </div>
       <div class="modal-body">
-        <div style="display:flex;gap:6px;margin-bottom:12px">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
           <button class="stats-tab" id="statsTab-total" onclick="showStatsTab('total')">Total <strong id="statsCount-total"></strong></button>
           <button class="stats-tab" id="statsTab-completed" onclick="showStatsTab('completed')">Completed <strong id="statsCount-completed"></strong></button>
+          <button class="stats-tab" id="statsTab-progress" onclick="showStatsTab('progress')">In Progress <strong id="statsCount-progress"></strong></button>
           <button class="stats-tab" id="statsTab-pending" onclick="showStatsTab('pending')">Pending <strong id="statsCount-pending"></strong></button>
         </div>
         <div id="statsBreakdown" style="font-size:.82rem;color:var(--text-dim);margin-bottom:8px"></div>
@@ -1569,12 +1571,14 @@ function updateStats(){
     document.getElementById('totalTasks').textContent = allTasks.length + completed;
     document.getElementById('completedTasks').textContent = completed;
     document.getElementById('pendingTasks').textContent = allTasks.length;
+  document.getElementById('progressTasks').textContent = allTasks.filter(t=>t.status==='IN_PROGRESS').length;
     return;
   }
   const completed = doneTasks.length;
   document.getElementById('totalTasks').textContent = allTasks.length + completed;
   document.getElementById('completedTasks').textContent = completed;
   document.getElementById('pendingTasks').textContent = allTasks.length;
+  document.getElementById('progressTasks').textContent = allTasks.filter(t=>t.status==='IN_PROGRESS').length;
   if(document.getElementById('statsModal')?.style.display==='block') showStatsTab(statsTab);
 }
 
@@ -1592,10 +1596,13 @@ function showStatsTab(tab){
   document.getElementById('statsCount-total').textContent = pending.length + done.length;
   document.getElementById('statsCount-completed').textContent = done.length;
   document.getElementById('statsCount-pending').textContent = pending.length;
-  ['total','completed','pending'].forEach(t=>document.getElementById('statsTab-'+t).classList.toggle('active', t===tab));
+  const inProgress = pending.filter(t=>t.status==='IN_PROGRESS');
+  document.getElementById('statsCount-progress').textContent = inProgress.length;
+  ['total','completed','progress','pending'].forEach(t=>document.getElementById('statsTab-'+t).classList.toggle('active', t===tab));
 
   const list = tab==='completed' ? [...done].sort((a,b)=>String(b.dateCompleted).localeCompare(String(a.dateCompleted)))
              : tab==='pending' ? pending
+             : tab==='progress' ? inProgress
              : [...pending, ...[...done].sort((a,b)=>String(b.dateCompleted).localeCompare(String(a.dateCompleted)))];
 
   // quick breakdown line
@@ -1612,6 +1619,12 @@ function showStatsTab(tab){
     const top = Object.entries(byWho).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([w,n])=>`${esc(w)} ${n}`).join(' · ');
     breakdown += (breakdown ? '<br>' : '') + (done.length ? `Completed by: ${top}` : 'Nothing completed yet.');
   }
+  if(tab==='progress'){
+    const byWho = {};
+    inProgress.forEach(t=>(t.workers||[]).filter(w=>w.action!=='completed').forEach(w=>{ byWho[w.name]=(byWho[w.name]||0)+1; }));
+    const who = Object.entries(byWho).sort((a,b)=>b[1]-a[1]).map(([w,n])=>`${esc(w)} ${n}`).join(' · ');
+    breakdown = inProgress.length ? (who ? `Being worked on by: ${who}` : '') : 'Nobody has marked a task as in progress.';
+  }
   document.getElementById('statsBreakdown').innerHTML = breakdown;
 
   const box = document.getElementById('statsList');
@@ -1621,7 +1634,7 @@ function showStatsTab(tab){
     const meta = isDone
       ? `✅ Completed${t.completedBy?` by <strong>${esc(t.completedBy)}</strong>`:''}${t.dateCompleted?` on ${esc(t.dateCompleted)}`:''}`
       : [ `<span class="badge priority-badge priority-${esc((t.priority||'medium').toLowerCase())}">${esc(t.priority)}</span>`,
-          t.status==='IN_PROGRESS' ? '🔄 In progress' : '',
+          t.status==='IN_PROGRESS' ? ('🔄 In progress' + (()=>{ const n=[...new Set((t.workers||[]).filter(w=>w.action!=='completed').map(w=>w.name))]; return n.length?` (${esc(n.join(', '))})`:''; })()) : '',
           t.assignedTo ? `👥 ${esc(t.assignedTo)}` : '',
           t.dueDate ? `📅 ${esc(formatDueDisplay(t.dueDate))}${isOverdue(t.dueDate)?' <span style="color:#E07070">overdue</span>':''}` : ''
         ].filter(Boolean).join(' · ');
@@ -1814,7 +1827,7 @@ async function markInProgress(taskId){
       const r = await kioskApi('progress', { row:taskId, task:task.task, name:who });
       task.status = r.status;
       if(r.workers) task.workers = r.workers;
-      renderTasks();
+      renderTasks(); updateStats();
     }catch(err){ alert('Could not update: '+err.message); loadTasks(); }
     return;
   }
@@ -1838,7 +1851,7 @@ async function markInProgress(taskId){
       task.workers = workers;
     }
 
-    renderTasks();
+    renderTasks(); updateStats();
     scheduleRemindersForTask(task);
   }catch(err){
     alert('Error updating status: '+(err?.result?.error?.message||err?.message||JSON.stringify(err)));
