@@ -1084,6 +1084,7 @@ function ensureDriveToken(){
           callback: rsp=>{
             if(!rsp || rsp.error || !rsp.access_token) return finish(new Error(rsp?.error_description || rsp?.error || 'Drive permission was not granted'));
             driveToken = rsp.access_token;
+            try{ if(accessToken) gapi.client.setToken({ access_token: accessToken }); }catch(e){}
             driveTokenExpires = Date.now() + ((Number(rsp.expires_in)||3600) - 120) * 1000;
             finish(null, driveToken);
           },
@@ -1257,6 +1258,8 @@ function onSignInSuccess(){
       // Load users list from sheet, resolve role
       await loadUsersSheet();
       resolveCurrentRole(data.email);
+      if(needsJoinRequest(data.email)){ startJoinFlow(data); return; }
+      hideJoinFlow();
       updateHeaderAvatar();
 
       // header UI
@@ -2990,6 +2993,7 @@ window.onclick=function(e){
 // expose handlers
 window.gapiLoaded=gapiLoaded;
 window.reshareUser=reshareUser;
+window.joinSignOut=joinSignOut;
 window.gisLoaded=gisLoaded;
 window.gsiIdLoaded=gsiIdLoaded;
 window.handleSignIn=handleSignIn;
@@ -3071,8 +3075,10 @@ setInterval(async ()=>{
 const USERS_SHEET = 'Users'; // second tab in the Google Sheet
 let pendingUserImport = [];
 
+let usersLoadError = null;   // null = loaded; 403 = no access to the sheet; other = network etc.
 async function loadUsersSheet(){
   usersList = [];
+  usersLoadError = null;
   try{
     const resp = await gapi.client.sheets.spreadsheets.values.get({
       spreadsheetId: SHEET_ID, range: `${USERS_SHEET}!A2:I`
@@ -3092,6 +3098,8 @@ async function loadUsersSheet(){
     sortUsersList();
   }catch(err){
     const msg = err?.result?.error?.message||'';
+    const code = err?.status || err?.result?.error?.code || 0;
+    usersLoadError = (code===403 || /permission/i.test(msg)) ? 403 : (code || 'error');
     if(!msg.includes('Unable to parse range') && !msg.includes('not found')){
       console.warn('loadUsersSheet:', msg);
     }
@@ -3586,19 +3594,22 @@ window.saveUserEdit=saveUserEdit;
 // PENDING REGISTRATIONS (self-registration via QR)
 // ============================================================
 const PENDING_SHEET = 'Pending';
+// Join requests live in their own spreadsheet that anyone signed in with a culver.edu account can add to,
+// so people who aren't approved yet (and can't open the main sheet) can still ask to join.
+const REQUESTS_SHEET_ID = '1Ok5VQWX3N4Rw-Z3qbMRd3z7FSmiugLQygRWwZx9nPJ8';
 let pendingRegistrations = [];
 
 async function ensurePendingSheetExists(){
   try{
-    const ss = await gapi.client.sheets.spreadsheets.get({ spreadsheetId: SHEET_ID });
+    const ss = await gapi.client.sheets.spreadsheets.get({ spreadsheetId: REQUESTS_SHEET_ID });
     const sheets = ss.result.sheets||[];
     if(!sheets.some(s=>s.properties?.title===PENDING_SHEET)){
       await gapi.client.sheets.spreadsheets.batchUpdate({
-        spreadsheetId: SHEET_ID,
+        spreadsheetId: REQUESTS_SHEET_ID,
         resource:{ requests:[{ addSheet:{ properties:{ title: PENDING_SHEET } } }] }
       });
       await gapi.client.sheets.spreadsheets.values.update({
-        spreadsheetId: SHEET_ID, range: `${PENDING_SHEET}!A1:G1`,
+        spreadsheetId: REQUESTS_SHEET_ID, range: `${PENDING_SHEET}!A1:G1`,
         valueInputOption:'RAW',
         resource:{ values:[['Email','Name','SchoolYear','SubmittedAt','Status','LastName','ClassYear']] }
       });
@@ -3610,7 +3621,7 @@ async function loadPendingSheet(){
   pendingRegistrations=[];
   try{
     const resp = await gapi.client.sheets.spreadsheets.values.get({
-      spreadsheetId: SHEET_ID, range: `${PENDING_SHEET}!A2:E`
+      spreadsheetId: REQUESTS_SHEET_ID, range: `${PENDING_SHEET}!A2:G`
     });
     const rows = resp.result.values||[];
     pendingRegistrations = rows.map((r,i)=>({
@@ -3630,7 +3641,7 @@ async function submitRegistration(email, name, schoolYear, lastName='', classYea
   await ensurePendingSheetExists();
   const now = new Date().toISOString();
   await gapi.client.sheets.spreadsheets.values.append({
-    spreadsheetId: SHEET_ID, range: `${PENDING_SHEET}!A:G`,
+    spreadsheetId: REQUESTS_SHEET_ID, range: `${PENDING_SHEET}!A:G`,
     valueInputOption:'RAW', insertDataOption:'INSERT_ROWS',
     resource:{ values:[[email.toLowerCase(), name, schoolYear, now, 'pending', lastName, classYear]] }
   });
@@ -3713,25 +3724,28 @@ async function approvePending(rowNum, email, name, schoolYear, lastName='', clas
   const driveReady = ensureDriveToken().catch(e=>e);   // ask Google right away, while the tap still counts
   const today=new Date().toISOString().split('T')[0];
   const addedBy=currentUser?.email||'admin';
-  // Add to Users sheet
-  await ensureUsersSheetExists();
-  await gapi.client.sheets.spreadsheets.values.append({
-    spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A:I`,
-    valueInputOption:'RAW', insertDataOption:'INSERT_ROWS',
-    resource:{ values:[[email, name, ROLES.USER, addedBy, today, schoolYear, '', lastName, classYear]] }
-  });
+  // Add to Users sheet (unless they're already listed and only needed the sheet shared)
+  const already = usersList.find(u=>u.email===String(email).toLowerCase());
+  if(!already){
+    await ensureUsersSheetExists();
+    await gapi.client.sheets.spreadsheets.values.append({
+      spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A:I`,
+      valueInputOption:'RAW', insertDataOption:'INSERT_ROWS',
+      resource:{ values:[[email, name, ROLES.USER, addedBy, today, schoolYear, '', lastName, classYear]] }
+    });
+  }
   // Mark as approved in Pending sheet
   await gapi.client.sheets.spreadsheets.values.update({
-    spreadsheetId:SHEET_ID, range:`${PENDING_SHEET}!E${rowNum}`,
+    spreadsheetId:REQUESTS_SHEET_ID, range:`${PENDING_SHEET}!E${rowNum}`,
     valueInputOption:'RAW', resource:{ values:[['approved']] }
   });
-  usersList.push({email,name,role:ROLES.USER,addedBy,dateAdded:today,schoolYear,avatar:'',lastName,classYear});
+  if(!already) usersList.push({email,name,role:ROLES.USER,addedBy,dateAdded:today,schoolYear,avatar:'',lastName,classYear});
   sortUsersList();
   await loadPendingSheet();
   renderPendingTable();
   renderUsersTable();
   await driveReady;
-  await shareSheetAndReport(email, ROLES.USER);
+  await shareSheetAndReport(email, already ? already.role : ROLES.USER);
   broadcastRegistrationStatus(email, 'approved');
   sendRegistrationEmail(email, name, 'approved');
 }
@@ -3742,7 +3756,7 @@ async function denyPending(rowNum, email){
   const reg = pendingRegistrations.find(r=>r._row===rowNum);
   const name = reg?.name || '';
   await gapi.client.sheets.spreadsheets.values.update({
-    spreadsheetId:SHEET_ID, range:`${PENDING_SHEET}!E${rowNum}`,
+    spreadsheetId:REQUESTS_SHEET_ID, range:`${PENDING_SHEET}!E${rowNum}`,
     valueInputOption:'RAW', resource:{ values:[['denied']] }
   });
   await loadPendingSheet();
@@ -3798,7 +3812,7 @@ function renderPendingTable(){
 
 // ---- Registration QR code ----
 function showRegistrationQr(){
-  const url = location.origin + location.pathname + '?register=1';
+  const url = location.origin + location.pathname;
   const wrap = document.getElementById('regQrWrap');
   if(!wrap) return;
   wrap.innerHTML='<div id="regQrCanvas" style="display:inline-block;padding:8px;background:#fff;border-radius:8px"></div>';
@@ -3811,12 +3825,83 @@ function showRegistrationQr(){
 
 // ---- Self-registration landing page ----
 function checkRegisterParam(){
+  // Older QR codes point at ?register=1. There's only one code now: everyone signs in first,
+  // and anyone who isn't in the system yet is taken to the join request automatically.
   const params = new URLSearchParams(location.search);
   if(!params.has('register')) return;
-  // Show registration form overlay, hide main app
-  document.getElementById('mainApp')?.style && (document.getElementById('mainApp').style.display='none');
-  document.getElementById('regOverlay').style.display='flex';
+  params.delete('register');
+  const q = params.toString();
+  history.replaceState(null, '', location.pathname + (q ? '?'+q : '') + location.hash);
 }
+
+// ---- Join flow for signed-in people who aren't in the system ----
+let joinPollTimer = null;
+function needsJoinRequest(email){
+  if(KIOSK || !email) return false;
+  const lc = email.toLowerCase();
+  if(usersList.some(u=>u.email===lc) || BOOTSTRAP_ADMINS.includes(lc)) return false;
+  // 403 = the sheet isn't shared with them; null = sheet loaded and they aren't listed.
+  return usersLoadError === 403 || usersLoadError === null;
+}
+function regStep(n){
+  [1,2,3].forEach(i=>{ const el=document.getElementById('regStep'+i); if(el) el.style.display = (i===n)?'':'none'; });
+}
+function hideJoinFlow(){
+  clearInterval(joinPollTimer); joinPollTimer=null;
+  const ov=document.getElementById('regOverlay'); if(ov) ov.style.display='none';
+}
+async function startJoinFlow(info){
+  document.getElementById('mainContent').style.display='none';
+  toggleMobileFab(false);
+  const ov=document.getElementById('regOverlay'); ov.style.display='flex';
+  const email=(info.email||'').toLowerCase();
+  document.querySelectorAll('.regWho').forEach(el=>el.textContent=email);
+  const emailEl=document.getElementById('regEmail');
+  emailEl.value=email; emailEl.readOnly=true; emailEl.style.opacity='.75';
+  const first=document.getElementById('regFirstName'), last=document.getElementById('regLastName');
+  if(!first.value) first.value = info.given_name || (info.name||'').split(' ')[0] || '';
+  if(!last.value)  last.value  = info.family_name || '';
+  if(!email.endsWith('@culver.edu')){
+    showRegStatus('🔒','Use your Culver.edu account',
+      `You're signed in as ${email}. Requests need a @culver.edu Google account, so sign in again with that one.`, 'switch');
+    return;
+  }
+  const status = await lookupMyRequest(email);
+  if(status==='pending'){ showRegStatus('⏳','Still Pending','Your request is in the queue. This page will update by itself once an admin approves it.'); startJoinPolling(email); }
+  else if(status==='approved'){ showRegStatus('✅','You\'re Approved!','Your account is ready.', 'open'); }
+  else if(status==='denied'){ showRegStatus('❌','Request Denied','Your request was not approved. Contact an admin if you think this was a mistake.', 'resubmit'); }
+  else regStep(1);
+}
+async function lookupMyRequest(email){
+  try{
+    const resp = await gapi.client.sheets.spreadsheets.values.get({ spreadsheetId:REQUESTS_SHEET_ID, range:`${PENDING_SHEET}!A2:E` });
+    const rows=(resp.result.values||[]).filter(r=>(r[0]||'').toLowerCase().trim()===email);
+    if(!rows.length) return '';
+    const st=(rows[rows.length-1][4]||'pending').toLowerCase();
+    return (st==='rejected') ? 'denied' : st;
+  }catch(e){ console.warn('lookupMyRequest:', e); return ''; }
+}
+function showRegStatus(icon, title, msg, action){
+  regStep(3);
+  document.getElementById('regStatusIcon').textContent=icon;
+  document.getElementById('regStatusTitle').textContent=title;
+  document.getElementById('regStatusMsg').textContent=msg;
+  const btn=document.getElementById('regStatusBtn');
+  if(!btn) return;
+  btn.style.display = action ? '' : 'none';
+  if(action==='open'){ btn.textContent='Open the Task Board →'; btn.onclick=()=>{ location.href=location.pathname; }; }
+  else if(action==='switch'){ btn.textContent='Use a different account'; btn.onclick=()=>{ hideJoinFlow(); handleSignInDifferentAccount(); }; }
+  else if(action==='resubmit'){ btn.textContent='Send a new request'; btn.onclick=()=>regStep(1); }
+}
+function startJoinPolling(email){
+  clearInterval(joinPollTimer);
+  joinPollTimer=setInterval(async ()=>{
+    const st=await lookupMyRequest(email);
+    if(st==='approved'){ clearInterval(joinPollTimer); showRegStatus('✅','You\'re Approved!','Your account is ready.', 'open'); }
+    else if(st==='denied'){ clearInterval(joinPollTimer); showRegStatus('❌','Request Denied','Your request was not approved. Contact an admin if you think this was a mistake.', 'resubmit'); }
+  }, 30000);
+}
+function joinSignOut(){ hideJoinFlow(); signOut(); }
 
 function showRegForm(){
   document.getElementById('regStep1').style.display='';
@@ -3845,28 +3930,21 @@ async function checkRegStatus(){
       icon.textContent='⚠️'; title.textContent='Not ready';
       msg.textContent='Still loading. Please wait a moment and try again.'; return;
     }
-    // Check Users sheet first (approved)
-    const usersResp = await gapi.client.sheets.spreadsheets.values.get({
-      spreadsheetId:SHEET_ID, range:`${USERS_SHEET}!A:A`
-    });
-    const userEmails = (usersResp.result.values||[]).map(r=>(r[0]||'').toLowerCase().trim());
-    if(userEmails.includes(email)){
-      icon.textContent='✅'; title.textContent='You\'re Approved!';
-      msg.textContent='Your account is active. Head to the Task Board and sign in with your Culver.edu Google account.';
-      return;
-    }
-    // Check Pending sheet
     const pendResp = await gapi.client.sheets.spreadsheets.values.get({
-      spreadsheetId:SHEET_ID, range:`${PENDING_SHEET}!A:E`
+      spreadsheetId:REQUESTS_SHEET_ID, range:`${PENDING_SHEET}!A:E`
     });
     const rows = (pendResp.result.values||[]).slice(1);
-    const myRow = rows.find(r=>(r[0]||'').toLowerCase().trim()===email);
+    const myRows = rows.filter(r=>(r[0]||'').toLowerCase().trim()===email);
+    const myRow = myRows[myRows.length-1];
     if(!myRow){
       icon.textContent='❓'; title.textContent='Not Found';
       msg.textContent='We couldn\'t find a request for that email. Double-check the address or submit a new request.';
       return;
     }
     const status = (myRow[4]||'pending').toLowerCase();
+    if(status==='approved'){
+      showRegStatus('✅','You\'re Approved!','Your account is ready.', 'open'); return;
+    }
     if(status==='denied' || status==='rejected'){
       icon.textContent='❌'; title.textContent='Request Denied';
       msg.textContent='Your request was not approved. Contact an admin if you think this was a mistake.';
@@ -3916,9 +3994,10 @@ async function handleRegisterSubmit(){
     }
     const displayName = firstName + (lastName ? ' '+lastName : '');
     await submitRegistration(email, displayName, schoolYear, lastName, classYear);
-    // Show submitted confirmation screen
-    document.getElementById('regStep1').style.display='none';
-    document.getElementById('regStep2').style.display='';
+    // Show submitted confirmation screen, then watch for the admin's answer
+    btn.disabled=false; msgEl.textContent='';
+    regStep(2);
+    startJoinPolling(email);
   }catch(err){
     msgEl.style.color='#E07070';
     msgEl.textContent='Error: '+(err?.result?.error?.message||err?.message||'unknown error');
@@ -4091,7 +4170,7 @@ if('serviceWorker' in navigator){
           if(status==='approved'){
             icon.textContent='✅';
             title.textContent='You\'re Approved!';
-            msg.textContent='Your account is now active. Head back and sign in with your Culver.edu Google account.';
+            showRegStatus('✅','You\'re Approved!','Your account is ready.', 'open');
           } else {
             icon.textContent='❌';
             title.textContent='Request Denied';
@@ -4269,7 +4348,7 @@ window.addEventListener('appinstalled', () => {
     </div>
   </div>
 
-  <!-- Self-registration overlay (shown when ?register=1) -->
+  <!-- Join request overlay (shown after sign-in for people who aren't in the system yet) -->
   <div id="regOverlay" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);overflow-y:auto;-webkit-overflow-scrolling:touch">
     <div style="min-height:100%;display:flex;align-items:flex-start;justify-content:center;padding:32px 20px 40px;box-sizing:border-box">
 
@@ -4278,7 +4357,8 @@ window.addEventListener('appinstalled', () => {
         <div style="text-align:center;margin-bottom:20px">
           <div style="font-size:2.5rem">🎭</div>
           <h2 style="margin:8px 0 4px;font-size:1.25rem">Join the Task Board</h2>
-          <p style="font-size:.85rem;color:var(--text-dim);margin:0">An admin will approve your request.</p>
+          <p style="font-size:.85rem;color:var(--text-dim);margin:0">You're not on the Task Board yet. Send a request and an admin will approve it.</p>
+          <p style="font-size:.78rem;color:var(--text-dim);margin:8px 0 0">Signed in as <strong class="regWho"></strong> · <a href="#" onclick="joinSignOut();return false" style="color:var(--accent)">Sign out</a></p>
         </div>
         <div style="display:flex;flex-direction:column;gap:11px">
           <input id="regEmail" type="email" placeholder="yourname@culver.edu" autocomplete="email"
@@ -4318,8 +4398,8 @@ window.addEventListener('appinstalled', () => {
         <h2 style="margin:0 0 10px;font-size:1.2rem">Request Submitted!</h2>
         <p style="font-size:.88rem;color:var(--text-dim);margin:0 0 20px;line-height:1.5">Your request is waiting for an admin to review it. You'll be able to sign in once it's approved.</p>
         <div style="background:var(--surface-inset);border-radius:10px;padding:14px;font-size:.83rem;color:var(--text-dim);line-height:1.6;margin-bottom:20px">
-          Already submitted and want to check your status?<br>
-          <strong style="color:var(--text)">Come back to this page</strong> — it will show you the latest update.
+          Leave this page open and it will update by itself once you're approved,<br>
+          or <strong style="color:var(--text)">scan the code again later</strong> and sign in.
         </div>
         <button onclick="checkRegStatus()" style="padding:10px 20px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.88rem;cursor:pointer">
           Check Status Again
@@ -4331,8 +4411,9 @@ window.addEventListener('appinstalled', () => {
         <div id="regStatusIcon" style="font-size:3rem;margin-bottom:12px">⏳</div>
         <h2 id="regStatusTitle" style="margin:0 0 10px;font-size:1.2rem">Still Pending</h2>
         <p id="regStatusMsg" style="font-size:.88rem;color:var(--text-dim);margin:0 0 20px;line-height:1.5"></p>
-        <button onclick="showRegForm()" style="padding:10px 20px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.88rem;cursor:pointer">
-          ← Back
+        <button id="regStatusBtn" style="display:none;padding:10px 20px;border-radius:8px;border:none;background:var(--accent);color:#fff;font-size:.9rem;font-weight:700;cursor:pointer;margin:0 6px 10px"></button>
+        <button onclick="joinSignOut()" style="padding:10px 20px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.88rem;cursor:pointer">
+          Sign out
         </button>
       </div>
 
