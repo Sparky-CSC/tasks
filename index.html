@@ -651,6 +651,12 @@
             <option value="week">This Week</option><option value="month">This Month</option>
           </select>
         </div>
+        <div class="filter-group">
+          <label for="showCompletedCb" style="cursor:pointer;display:flex;align-items:center;gap:6px">
+            <input type="checkbox" id="showCompletedCb" onchange="localStorage.setItem('showCompleted', this.checked?'1':'0'); applyFilters()" style="width:18px;height:18px;cursor:pointer">
+            Show completed
+          </label>
+        </div>
       </div>
 
       <div class="todo-list" id="todoList">
@@ -1509,7 +1515,7 @@ async function loadTasks(){
     populateFilters();
     populateFormLists();
 
-    renderTasks();
+    applyFilters();
     updateStats();
   }catch(err){
     console.error('loadTasks error:', err);
@@ -1557,7 +1563,9 @@ function applyFilters(){
   const af=document.getElementById('assignedFilter').value;
   const df=document.getElementById('dueDateFilter').value;
 
-  tasks = allTasks.filter(t=>{
+  const showDone = !!document.getElementById('showCompletedCb')?.checked;
+  tasks = (showDone ? [...allTasks, ...doneTasks] : allTasks).filter(t=>{
+    if(t.completed && df==='overdue') return false;
     if(searchTerm && !t.task.toLowerCase().includes(searchTerm) && !t.description.toLowerCase().includes(searchTerm)) return false;
     if(pf!=='all' && t.priority!==pf) return false;
     if(cf!=='all' && t.category!==cf) return false;
@@ -1583,7 +1591,12 @@ function applyFilters(){
     return true;
   });
 
-  tasks.sort(compareTasks);
+  // open tasks in the usual order; completed ones after them, most recently finished first
+  tasks.sort((a,b)=>{
+    if(!!a.completed !== !!b.completed) return a.completed ? 1 : -1;
+    if(a.completed) return String(b.dateCompleted).localeCompare(String(a.dateCompleted));
+    return compareTasks(a,b);
+  });
 
   renderTasks();
 }
@@ -1692,7 +1705,31 @@ function isOverdue(dueStr){
 function renderTasks(){
   const list=document.getElementById('todoList');
   if(tasks.length===0){ list.innerHTML='<div class="loading">No pending tasks found. Great job! 🎉</div>'; return; }
+  const escD = v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   list.innerHTML = tasks.map(t=>{
+    if(t.completed){
+      return `
+      <div class="todo-item priority-${escD((t.priority||'medium').toLowerCase())}" data-id="${t.id}" style="opacity:.65">
+        <div class="todo-item-header">
+          <div class="todo-item-left">
+            <span class="checkbox" style="display:inline-flex;align-items:center;justify-content:center;color:#6AAC80;font-weight:700" title="Completed">✓</span>
+            <div class="todo-content">
+              <div class="todo-title-row">
+                <div class="todo-title" style="text-decoration:line-through">${t.task}</div>
+                <span class="badge" style="background:rgba(106,172,128,.18);color:#6AAC80;border:1px solid rgba(106,172,128,.35)">✅ Completed</span>
+                ${t.category ? `<span class="badge category-badge">${t.category}</span>`:''}
+              </div>
+              ${t.description ? `<div class="todo-description">${t.description}</div>`:''}
+              <div class="todo-meta">
+                ${t.completedBy ? `<div class="meta-item">✔️ Completed by: <strong>${escD(t.completedBy)}</strong></div>`:''}
+                ${t.dateCompleted ? `<div class="meta-item">📅 On: <strong>${escD(t.dateCompleted)}</strong></div>`:''}
+                ${t.assignedTo ? `<div class="meta-item">👥 Assigned to: <strong>${t.assignedTo}</strong></div>`:''}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
     let comments=[]; try{ comments=t.comments ? JSON.parse(t.comments) : []; }catch(e){ comments=[]; }
     const overdue = isOverdue(t.dueDate);
     const dueDisp = t.dueDate ? formatDueDisplay(t.dueDate) : '';
@@ -2135,6 +2172,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   const emailInput=document.getElementById('notificationEmails');
   if(emailInput){ emailInput.addEventListener('keypress',e=>{ if(e.key==='Enter'){ e.preventDefault(); addEmailTag(); } }); }
   checkRegisterParam();
+  const sc=document.getElementById('showCompletedCb'); if(sc) sc.checked = localStorage.getItem('showCompleted')==='1';
 });
 function addEmailTag(){
   const input=document.getElementById('notificationEmails'); const email=input.value.trim();
