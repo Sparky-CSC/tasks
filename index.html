@@ -167,6 +167,14 @@
       border-right:1px solid var(--border);
     }
     .stat-item:last-child{border-right:none}
+    .stat-click{cursor:pointer;transition:background .15s}
+    .stat-click:hover,.stat-click:active{background:rgba(200,120,32,.10)}
+    .stats-tab{flex:1;padding:8px 6px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);cursor:pointer;font-size:.88rem;border-radius:8px}
+    .stats-tab.active{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+    .stats-row{padding:9px 4px;border-bottom:1px solid var(--border)}
+    .stats-row:last-child{border-bottom:none}
+    .stats-row-title{font-weight:600}
+    .stats-row-meta{font-size:.8rem;color:var(--text-dim);margin-top:2px}
     .stat-number{
       font-size:1.6em;font-weight:600;
       color:var(--amber);letter-spacing:-.02em;
@@ -552,9 +560,9 @@
 
     <div id="mainContent">
       <div class="stats" id="stats">
-        <div class="stat-item"><div class="stat-number" id="totalTasks">0</div><div class="stat-label">Total Tasks</div></div>
-        <div class="stat-item"><div class="stat-number" id="completedTasks">0</div><div class="stat-label">Completed</div></div>
-        <div class="stat-item"><div class="stat-number" id="pendingTasks">0</div><div class="stat-label">Pending</div></div>
+        <div class="stat-item stat-click" onclick="openStatsModal('total')" title="See all tasks"><div class="stat-number" id="totalTasks">0</div><div class="stat-label">Total Tasks</div></div>
+        <div class="stat-item stat-click" onclick="openStatsModal('completed')" title="See completed tasks"><div class="stat-number" id="completedTasks">0</div><div class="stat-label">Completed</div></div>
+        <div class="stat-item stat-click" onclick="openStatsModal('pending')" title="See pending tasks"><div class="stat-number" id="pendingTasks">0</div><div class="stat-label">Pending</div></div>
       </div>
 
       <div class="action-bar">
@@ -613,6 +621,24 @@
   <div id="receiptPreview"></div>
 
   <!-- Printer Settings Modal -->
+  <div id="statsModal" class="modal" onclick="if(event.target===this)closeStatsModal()">
+    <div class="modal-content" style="max-width:560px">
+      <div class="modal-header">
+        <h2>📊 Task Totals</h2>
+        <span class="close" onclick="closeStatsModal()">&times;</span>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;gap:6px;margin-bottom:12px">
+          <button class="stats-tab" id="statsTab-total" onclick="showStatsTab('total')">Total <strong id="statsCount-total"></strong></button>
+          <button class="stats-tab" id="statsTab-completed" onclick="showStatsTab('completed')">Completed <strong id="statsCount-completed"></strong></button>
+          <button class="stats-tab" id="statsTab-pending" onclick="showStatsTab('pending')">Pending <strong id="statsCount-pending"></strong></button>
+        </div>
+        <div id="statsBreakdown" style="font-size:.82rem;color:var(--text-dim);margin-bottom:8px"></div>
+        <div id="statsList" style="max-height:60vh;overflow-y:auto"></div>
+      </div>
+    </div>
+  </div>
+
   <div id="printerModal" class="modal">
     <div class="modal-content" style="max-width:420px">
       <div class="modal-header">
@@ -1015,6 +1041,7 @@ let refreshTimer = null;
 // app state
 let tasks = [];
 let allTasks = [];
+let doneTasks = [];   // completed tasks, for the Completed / Total breakdown
 let notificationEmails = [];
 let uploadedFiles = [];
 let editingTaskId = null;
@@ -1410,7 +1437,7 @@ async function loadTasks(){
     // Sheet columns: A=Task B=Description C=Priority D=DueDate E=DueTime
     //   F=AssignedTo G=Completed H=CompletedBy I=DateCompleted J=Notify
     //   K=NotificationEmails L=Category M=Comments N=ReminderInterval O=Status P=Workers
-    allTasks = rows.map((row,idx)=>({
+    const mappedTasks = rows.map((row,idx)=>({
       id: idx+2,
       task: row[0]||'',
       description: row[1]||'',
@@ -1428,7 +1455,9 @@ async function loadTasks(){
       status: row[14]||'',                       // '' | 'IN_PROGRESS' | 'COMPLETE'
       workers: (()=>{ try{ return row[15] ? JSON.parse(row[15]) : []; }catch(e){ return []; } })(),
       createdBy: ''
-    })).filter(t=>t.task.trim() && !t.completed);
+    }));
+    doneTasks = mappedTasks.filter(t=>t.task.trim() && t.completed);
+    allTasks = mappedTasks.filter(t=>t.task.trim() && !t.completed);
 
     const order = {High:1, Medium:2, Low:3};
     allTasks.sort((a,b)=>{
@@ -1542,14 +1571,64 @@ function updateStats(){
     document.getElementById('pendingTasks').textContent = allTasks.length;
     return;
   }
-  gapi.client.sheets.spreadsheets.values.get({ spreadsheetId:SHEET_ID, range:'Untitled!G2:G' })
-    .then(res=>{
-      const col=res.result.values||[];
-      const completed=col.filter(r=>r[0]==='TRUE').length;
-      document.getElementById('totalTasks').textContent = allTasks.length + completed;
-      document.getElementById('completedTasks').textContent = completed;
-      document.getElementById('pendingTasks').textContent = allTasks.length;
-    });
+  const completed = doneTasks.length;
+  document.getElementById('totalTasks').textContent = allTasks.length + completed;
+  document.getElementById('completedTasks').textContent = completed;
+  document.getElementById('pendingTasks').textContent = allTasks.length;
+  if(document.getElementById('statsModal')?.style.display==='block') showStatsTab(statsTab);
+}
+
+// ---------- Stats popup: tap a box at the top to see the tasks behind each number ----------
+let statsTab = 'total';
+function openStatsModal(tab){
+  document.getElementById('statsModal').style.display='block';
+  showStatsTab(tab||'total');
+}
+function closeStatsModal(){ document.getElementById('statsModal').style.display='none'; }
+function showStatsTab(tab){
+  statsTab = tab;
+  const esc = v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const pending = allTasks, done = doneTasks;
+  document.getElementById('statsCount-total').textContent = pending.length + done.length;
+  document.getElementById('statsCount-completed').textContent = done.length;
+  document.getElementById('statsCount-pending').textContent = pending.length;
+  ['total','completed','pending'].forEach(t=>document.getElementById('statsTab-'+t).classList.toggle('active', t===tab));
+
+  const list = tab==='completed' ? [...done].sort((a,b)=>String(b.dateCompleted).localeCompare(String(a.dateCompleted)))
+             : tab==='pending' ? pending
+             : [...pending, ...[...done].sort((a,b)=>String(b.dateCompleted).localeCompare(String(a.dateCompleted)))];
+
+  // quick breakdown line
+  let breakdown = '';
+  if(tab==='pending' || tab==='total'){
+    const byPri = {High:0, Medium:0, Low:0}; let overdue=0, inProg=0;
+    pending.forEach(t=>{ byPri[t.priority]=(byPri[t.priority]||0)+1; if(isOverdue(t.dueDate)) overdue++; if(t.status==='IN_PROGRESS') inProg++; });
+    breakdown = `Pending: ${byPri.High||0} high · ${byPri.Medium||0} medium · ${byPri.Low||0} low` +
+      (inProg ? ` · ${inProg} in progress` : '') + (overdue ? ` · <span style="color:#E07070">${overdue} overdue</span>` : '');
+  }
+  if(tab==='completed' || tab==='total'){
+    const byWho = {};
+    done.forEach(t=>{ const w=(t.completedBy||'—').trim()||'—'; byWho[w]=(byWho[w]||0)+1; });
+    const top = Object.entries(byWho).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([w,n])=>`${esc(w)} ${n}`).join(' · ');
+    breakdown += (breakdown ? '<br>' : '') + (done.length ? `Completed by: ${top}` : 'Nothing completed yet.');
+  }
+  document.getElementById('statsBreakdown').innerHTML = breakdown;
+
+  const box = document.getElementById('statsList');
+  if(!list.length){ box.innerHTML = '<div style="padding:16px;text-align:center;color:var(--text-dim)">No tasks here.</div>'; return; }
+  box.innerHTML = list.map(t=>{
+    const isDone = !!t.completed;
+    const meta = isDone
+      ? `✅ Completed${t.completedBy?` by <strong>${esc(t.completedBy)}</strong>`:''}${t.dateCompleted?` on ${esc(t.dateCompleted)}`:''}`
+      : [ `<span class="badge priority-badge priority-${esc((t.priority||'medium').toLowerCase())}">${esc(t.priority)}</span>`,
+          t.status==='IN_PROGRESS' ? '🔄 In progress' : '',
+          t.assignedTo ? `👥 ${esc(t.assignedTo)}` : '',
+          t.dueDate ? `📅 ${esc(formatDueDisplay(t.dueDate))}${isOverdue(t.dueDate)?' <span style="color:#E07070">overdue</span>':''}` : ''
+        ].filter(Boolean).join(' · ');
+    return `<div class="stats-row"${isDone?' style="opacity:.8"':''}>
+      <div class="stats-row-title">${isDone?'<s>':''}${esc(t.task)}${isDone?'</s>':''}${t.category?` <span class="badge category-badge">${esc(t.category)}</span>`:''}</div>
+      <div class="stats-row-meta">${meta}</div></div>`;
+  }).join('');
 }
 
 function isOverdue(dueStr){
@@ -1649,6 +1728,7 @@ async function toggleTask(taskId){
       if(task){ task.workers = workers; }
     }
     if(task && task.notify && task.notificationEmails) sendNotification(task, initials, today);
+    if(task){ doneTasks.push({ ...task, completed:true, completedBy:initials, dateCompleted:today }); if(KIOSK_NOAUTH) window._kioskCompletedCount=(window._kioskCompletedCount||0)+1; }
     const idx=allTasks.findIndex(t=>t.id===taskId); if(idx!==-1) allTasks.splice(idx,1);
     const item=document.querySelector(`[data-id="${taskId}"]`);
     item.style.background='#4caf50'; item.style.color='#fff';
@@ -3054,6 +3134,9 @@ window.onclick=function(e){
 // expose handlers
 window.gapiLoaded=gapiLoaded;
 window.reshareUser=reshareUser;
+window.openStatsModal=openStatsModal;
+window.closeStatsModal=closeStatsModal;
+window.showStatsTab=showStatsTab;
 window.setAutoLogout=setAutoLogout;
 window.autoLogoutActivity=autoLogoutActivity;
 window.joinSignOut=joinSignOut;
