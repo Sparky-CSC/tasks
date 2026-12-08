@@ -509,7 +509,19 @@
             style="font-size:1.3rem;cursor:pointer;line-height:1;user-select:none" aria-label="Change avatar">🎭</span>
           <img id="userAvatar" class="user-avatar" alt="User"/>
           <span id="userName"></span>
+          <select id="autoLogoutSelect" class="sign-out-btn" onchange="setAutoLogout(this.value)" title="Sign out automatically after this long with no activity" aria-label="Auto sign-out">
+            <option value="0">⏱ Off</option>
+            <option value="15">⏱ 15 min</option>
+            <option value="30">⏱ 30 min</option>
+            <option value="60">⏱ 1 hr</option>
+            <option value="90">⏱ 1½ hr</option>
+            <option value="120">⏱ 2 hr</option>
+          </select>
           <button class="sign-out-btn" onclick="signOut()">Sign Out</button>
+        </div>
+        <div id="autoLogoutWarn" style="display:none;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10000;max-width:92vw;padding:14px 18px;border-radius:12px;background:var(--surface);color:var(--text);border:1px solid var(--amber,#E0A040);box-shadow:0 8px 32px rgba(0,0,0,.35);font-size:.9rem;text-align:center">
+          You'll be signed out in <strong id="autoLogoutCount">60</strong>s for inactivity.
+          <button onclick="autoLogoutActivity(true)" style="margin-left:10px;padding:6px 14px;border-radius:7px;border:none;background:var(--accent);color:#fff;font-weight:700;cursor:pointer">Stay signed in</button>
         </div>
       </div>
     </div>
@@ -1198,6 +1210,7 @@ function onTokenResponse(rsp){
     showLogin();
     return;
   }
+  if(!accessToken) autoLogoutActivity(true);   // new sign-in starts a fresh clock
   accessToken = rsp.access_token;
   kioskClearTapBar();
   scheduleTokenRefresh(45*60*1000);
@@ -1310,6 +1323,54 @@ function setHeaderUserUI({ name='', email='', picture='', isAdmin=false }={}){
   const btn = document.getElementById('manageUsersBtn');
   if(btn) btn.style.display = isAdmin ? '' : 'none';
 }
+
+// ---------- Auto sign-out after inactivity (set per device, up to 2 hours) ----------
+const AUTO_LOGOUT_MAX = 120, AUTO_LOGOUT_DEFAULT = 60, AUTO_LOGOUT_WARN_SECS = 60;
+function getAutoLogoutMins(){
+  const v = localStorage.getItem('autoLogoutMins');
+  const n = v===null ? AUTO_LOGOUT_DEFAULT : parseInt(v,10);
+  return isNaN(n) ? AUTO_LOGOUT_DEFAULT : Math.max(0, Math.min(AUTO_LOGOUT_MAX, n));
+}
+function setAutoLogout(mins){
+  localStorage.setItem('autoLogoutMins', String(Math.max(0, Math.min(AUTO_LOGOUT_MAX, parseInt(mins,10)||0))));
+  autoLogoutActivity(true);
+}
+function autoLogoutActivity(force){
+  const now = Date.now();
+  // don't write to storage on every mouse move
+  if(force || now - (+localStorage.getItem('lastActivityAt')||0) > 5000) localStorage.setItem('lastActivityAt', String(now));
+  const w = document.getElementById('autoLogoutWarn');
+  if(w && w.style.display!=='none') w.style.display='none';
+}
+function autoLogoutCheck(){
+  const w = document.getElementById('autoLogoutWarn');
+  const mins = getAutoLogoutMins();
+  if(KIOSK || !accessToken || !mins){ if(w) w.style.display='none'; return; }
+  const last = +localStorage.getItem('lastActivityAt') || Date.now();
+  const left = Math.round((last + mins*60000 - Date.now())/1000);
+  if(left <= 0){
+    if(w) w.style.display='none';
+    try{ hideJoinFlow(); }catch(e){}
+    signOut();
+    setTimeout(()=>{ const m=document.querySelector('#loginScreen p'); if(m) m.textContent='You were signed out after '+(mins>=60? (mins/60)+' hour'+(mins>60?'s':'') : mins+' minutes')+' with no activity.'; }, 300);
+    return;
+  }
+  if(w){
+    if(left <= AUTO_LOGOUT_WARN_SECS){ w.style.display=''; document.getElementById('autoLogoutCount').textContent=left; }
+    else w.style.display='none';
+  }
+}
+(function(){
+  ['pointerdown','keydown','wheel','touchstart','scroll'].forEach(ev=>
+    window.addEventListener(ev, ()=>autoLogoutActivity(false), { passive:true, capture:true }));
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) autoLogoutCheck(); });
+  window.addEventListener('storage', e=>{ if(e.key==='lastActivityAt') autoLogoutCheck(); });
+  setInterval(autoLogoutCheck, 1000);
+  document.addEventListener('DOMContentLoaded', ()=>{
+    const sel=document.getElementById('autoLogoutSelect');
+    if(sel){ sel.value=String(getAutoLogoutMins()); if(KIOSK) sel.style.display='none'; }
+  });
+})();
 
 function signOut(){
   localStorage.removeItem('rememberMe');
@@ -2993,6 +3054,8 @@ window.onclick=function(e){
 // expose handlers
 window.gapiLoaded=gapiLoaded;
 window.reshareUser=reshareUser;
+window.setAutoLogout=setAutoLogout;
+window.autoLogoutActivity=autoLogoutActivity;
 window.joinSignOut=joinSignOut;
 window.gisLoaded=gisLoaded;
 window.gsiIdLoaded=gsiIdLoaded;
