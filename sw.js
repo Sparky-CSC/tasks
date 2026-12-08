@@ -16,8 +16,8 @@ self.addEventListener('push', e => {
   e.waitUntil(
     self.registration.showNotification(data.title || '🔔 Task Reminder', {
       body: data.body || 'You have a task reminder.',
-      icon: '/Theatre-To-Do-List/favicon.ico',
-      badge: '/Theatre-To-Do-List/favicon.ico',
+      icon: '/tasks/icon-192.png',
+      badge: '/tasks/icon-192.png',
       tag: data.taskId ? `task-${data.taskId}` : 'task-reminder',
       data: { taskId: data.taskId, url: data.url || '/' },
       actions: [

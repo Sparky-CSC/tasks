@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="manifest" href="/tasks/manifest.json">
+  <link rel="icon" href="/tasks/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/tasks/icon-192.png">
   <meta name="theme-color" content="#E8A020">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1661,7 +1663,7 @@ function showInPageReminder(task){
   if(Notification.permission === 'granted'){
     const n = new Notification('🔔 Task Reminder — '+task.task,{
       body:'Are you done? Tap to open the task list.',
-      icon:'/Theatre-To-Do-List/favicon.ico'
+      icon:'/tasks/icon-192.png'
     });
     n.onclick = ()=>{ window.focus(); n.close(); };
   }
