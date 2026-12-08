@@ -1060,6 +1060,89 @@ function gisLoaded(){
 }
 function gsiIdLoaded(){ oneTapReady = true; tryStartAuthFlow(); }
 
+// ---------- Auto-share the Google Sheet with approved users ----------
+// The app reads the sheet as whoever is signed in, so every user needs the sheet shared with them.
+// Admins grant one extra Google permission (Drive) the first time they approve or add someone;
+// regular users are never asked for it.
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive';
+let driveTokenClient = null, driveToken = '', driveTokenExpires = 0, driveTokenWaiters = [];
+function ensureDriveToken(){
+  if(driveToken && Date.now() < driveTokenExpires) return Promise.resolve(driveToken);
+  return new Promise((resolve, reject)=>{
+    driveTokenWaiters.push({resolve, reject});
+    if(driveTokenWaiters.length > 1) return;           // a request is already open
+    const finish = (err, tok)=>{
+      const w = driveTokenWaiters; driveTokenWaiters = [];
+      w.forEach(x=> err ? x.reject(err) : x.resolve(tok));
+    };
+    try{
+      if(!driveTokenClient){
+        driveTokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: CLIENT_ID,
+          scope: DRIVE_SCOPE,
+          include_granted_scopes: true,
+          callback: rsp=>{
+            if(!rsp || rsp.error || !rsp.access_token) return finish(new Error(rsp?.error_description || rsp?.error || 'Drive permission was not granted'));
+            driveToken = rsp.access_token;
+            driveTokenExpires = Date.now() + ((Number(rsp.expires_in)||3600) - 120) * 1000;
+            finish(null, driveToken);
+          },
+          error_callback: e=> finish(new Error(e?.message || e?.type || 'Drive permission window was closed'))
+        });
+      }
+      driveTokenClient.requestAccessToken({ prompt: '', login_hint: currentUser?.email || undefined });
+    }catch(e){ finish(e); }
+  });
+}
+async function shareSheetWith(email, role){
+  const tok = await ensureDriveToken();
+  const driveRole = (role === ROLES.GUEST) ? 'reader' : 'writer';
+  const send = async notify=>{
+    const url = `https://www.googleapis.com/drive/v3/files/${SHEET_ID}/permissions?supportsAllDrives=true&sendNotificationEmail=${notify}`;
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'user', role: driveRole, emailAddress: email })
+    });
+    const body = await r.json().catch(()=>({}));
+    return { ok: r.ok, body };
+  };
+  let res = await send(false);
+  // Drive insists on a notification email for addresses that aren't Google accounts
+  if(!res.ok && /notification|not a google account|invalidSharingRequest/i.test(JSON.stringify(res.body))) res = await send(true);
+  if(!res.ok){
+    if(/accessNotConfigured|has not been used|is disabled/i.test(JSON.stringify(res.body)))
+      throw new Error('the Google Drive API is turned off for this app\'s Google Cloud project');
+    throw new Error(res.body?.error?.message || 'Drive sharing failed');
+  }
+  return true;
+}
+function usersMsg(text, color){
+  const el = document.getElementById('usersModalMsg');
+  if(!el) return;
+  el.style.color = color || 'var(--text-dim)';
+  el.textContent = text;
+}
+async function shareSheetAndReport(email, role){
+  try{
+    await shareSheetWith(email, role);
+    usersMsg(`✅ Google Sheet shared with ${email}.`, '#6AAC80');
+    return true;
+  }catch(err){
+    console.warn('Sheet sharing failed:', err);
+    usersMsg(`⚠️ ${email} was saved, but the sheet could not be shared automatically (${err.message}). Share it from Google Sheets or tap 🔗 next to their name.`, '#E0A040');
+    return false;
+  }
+}
+async function reshareUser(i){
+  if(!isAdmin) return;
+  const u = usersList[i]; if(!u) return;
+  const p = ensureDriveToken();      // open Google's prompt straight from the tap
+  usersMsg(`Sharing the sheet with ${u.email}…`);
+  try{ await p; }catch(e){}
+  await shareSheetAndReport(u.email, u.role);
+}
+
 // ---------- Bootstrap auth decision ----------
 function tryStartAuthFlow(){
   if(KIOSK_NOAUTH) return;            // no-sign-in kiosk: never start Google sign-in
@@ -2906,6 +2989,7 @@ window.onclick=function(e){
 
 // expose handlers
 window.gapiLoaded=gapiLoaded;
+window.reshareUser=reshareUser;
 window.gisLoaded=gisLoaded;
 window.gsiIdLoaded=gsiIdLoaded;
 window.handleSignIn=handleSignIn;
@@ -3180,6 +3264,7 @@ function renderUsersTable(){
       <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem">${safe(u.lastName||'—')}</td>
       <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem;text-align:center">${u.classYear ? `<span style="font-weight:600;font-size:.8rem;padding:2px 6px;border-radius:4px;background:var(--surface-inset)">${safe(u.classYear.toUpperCase())}</span>` : '<span style="opacity:.4">—</span>'}</td>
       <td style="padding:8px 6px;white-space:nowrap">
+        <button onclick="reshareUser(${i})" style="padding:3px 8px;border-radius:5px;border:none;background:rgba(106,172,128,.18);color:#6AAC80;cursor:pointer;font-size:.8rem;margin-right:4px" title="Share the Google Sheet with this user">🔗</button>
         <button onclick="editUser(${i})" id="edit-btn-${i}" style="padding:3px 8px;border-radius:5px;border:none;background:rgba(100,152,200,.18);color:#6898C8;cursor:pointer;font-size:.8rem;margin-right:4px" title="Edit user">✏️</button>
         ${u.email===currentUser?.email?.toLowerCase() ? '' :
           `<button onclick="removeUser(${i})" style="padding:3px 9px;border-radius:5px;border:none;background:rgba(201,64,64,.2);color:#E07070;cursor:pointer;font-size:.8rem" title="Remove user">✕</button>`
@@ -3227,6 +3312,7 @@ async function addUser(){
 
   const today=new Date().toISOString().split('T')[0];
   const addedBy=currentUser?.email||'admin';
+  const driveReady = ensureDriveToken().catch(e=>e);
   msgEl.style.color='var(--text-dim)'; msgEl.textContent='Saving…';
   try{
     await ensureUsersSheetExists();
@@ -3243,6 +3329,8 @@ async function addUser(){
     if(classYearEl) classYearEl.value='';
     msgEl.style.color='#6AAC80'; msgEl.textContent=`✅ ${email} added as ${role}.`;
     renderUsersTable();
+    await driveReady;
+    if(await shareSheetAndReport(email, role)) usersMsg(`✅ ${email} added as ${role} and the sheet is shared with them.`, '#6AAC80');
   }catch(err){
     msgEl.style.color='#E07070';
     msgEl.textContent='Error: '+(err?.result?.error?.message||err?.message||JSON.stringify(err));
@@ -3334,6 +3422,7 @@ function previewUserImport(filename=''){
 
 async function importUsers(){
   if(!isAdmin || !pendingUserImport.length) return;
+  const driveReady = ensureDriveToken().catch(e=>e);
   const button=document.getElementById('importUsersBtn');
   const preview=document.getElementById('userImportPreview');
   button.disabled=true;
@@ -3356,6 +3445,13 @@ async function importUsers(){
       preview.textContent=`Added ${added} of ${fresh.length} users…`;
     }
     await loadUsersSheet(); renderUsersTable();
+    await driveReady;
+    let shared=0, shareFailed=0;
+    for(const u of fresh){
+      preview.textContent=`Sharing the sheet… ${shared+shareFailed+1} of ${fresh.length}`;
+      try{ await shareSheetWith(u.email, u.role); shared++; }catch(e){ shareFailed++; console.warn('Share failed for', u.email, e); }
+    }
+    if(shareFailed) usersMsg(`⚠️ The sheet could not be shared with ${shareFailed} imported user(s). Tap 🔗 next to their names to try again.`, '#E0A040');
     const skipped=pendingUserImport.length-added;
     pendingUserImport=[];
     document.getElementById('userImportText').value='';
@@ -3614,6 +3710,7 @@ function broadcastRegistrationStatus(email, status){
 
 async function approvePending(rowNum, email, name, schoolYear, lastName='', classYear=''){
   if(!isAdmin) return;
+  const driveReady = ensureDriveToken().catch(e=>e);   // ask Google right away, while the tap still counts
   const today=new Date().toISOString().split('T')[0];
   const addedBy=currentUser?.email||'admin';
   // Add to Users sheet
@@ -3633,6 +3730,8 @@ async function approvePending(rowNum, email, name, schoolYear, lastName='', clas
   await loadPendingSheet();
   renderPendingTable();
   renderUsersTable();
+  await driveReady;
+  await shareSheetAndReport(email, ROLES.USER);
   broadcastRegistrationStatus(email, 'approved');
   sendRegistrationEmail(email, name, 'approved');
 }
