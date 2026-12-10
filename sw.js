@@ -14,15 +14,15 @@ self.addEventListener('push', e => {
   if (!e.data) return;
   const data = e.data.json();
   e.waitUntil(
-    self.registration.showNotification(data.title || '🔔 Task Reminder', {
+    self.registration.showNotification(data.title || 'Task reminder', {
       body: data.body || 'You have a task reminder.',
       icon: '/tasks/icon-192.png',
       badge: '/tasks/icon-192.png',
       tag: data.taskId ? `task-${data.taskId}` : 'task-reminder',
       data: { taskId: data.taskId, url: data.url || '/' },
       actions: [
-        { action: 'done', title: '✅ Done' },
-        { action: 'working', title: '🔄 Still on it' }
+        { action: 'done', title: 'Done' },
+        { action: 'working', title: 'Still on it' }
       ],
       requireInteraction: true
     })

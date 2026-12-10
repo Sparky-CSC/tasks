@@ -27,8 +27,10 @@
       --steel-dim:#8A9BAD;
       --offwhite:#1C1A18;
       --text:#2A2724;
-      --text-dim:#6B6560;
+      --text-dim:#625C57;
       --border:#DDD9D0;
+      --ok-text:#28603B;--bad-text:#A32C2C;--warn-text:#85490A;--info-text:#235488;--note-text:#6B3A8C;--cat-text:#14596D;
+      --accent:#9A5F06;--accent-text:#8A5606;--accent-rgb:200,128,16;--warn-fill:#A65F12;
       --high:#C94040;
       --medium:#C87820;
       --low:#2E68A8;
@@ -48,12 +50,14 @@
       --steel-dim:#4A5568;
       --offwhite:#F0EBE0;
       --text:#D8D4CC;
-      --text-dim:#7A8494;
+      --text-dim:#8A94A4;
       --border:#272B34;
+      --ok-text:#6AAC80;--bad-text:#E88080;--warn-text:#E09050;--info-text:#7AA8D6;--note-text:#B08ADA;--cat-text:#50A8C0;
+      --accent:#8F5E12;--accent-text:#E8A020;--accent-rgb:232,160,32;--warn-fill:#A65F12;
       --high:#C94040;
       --medium:#C87820;
       --low:#3E78A8;
-      --success:#4A8C5C;
+      --success:#3F7F50;
       --danger:#C94040;
       --info:#3E78A8;
     }
@@ -98,7 +102,6 @@
       gap:8px;
       letter-spacing:-.01em;
     }
-    .header h1 .curtain{color:var(--amber);font-style:normal}
     .header p{font-size:.8em;color:var(--text-dim);margin-top:1px}
     .header-right{display:flex;gap:8px;align-items:center}
     .dark-mode-toggle{
@@ -108,7 +111,7 @@
       padding:6px 10px;
       border-radius:6px;
       cursor:pointer;
-      font-size:1em;
+      font-size:.82em;font-family:inherit;
       transition:border-color .2s;
     }
     .dark-mode-toggle:hover{border-color:var(--steel)}
@@ -177,7 +180,7 @@
     .stats-row-meta{font-size:.8rem;color:var(--text-dim);margin-top:2px}
     .stat-number{
       font-size:1.6em;font-weight:600;
-      color:var(--amber);letter-spacing:-.02em;
+      color:var(--accent-text);letter-spacing:-.02em;
       font-variant-numeric:tabular-nums;
     }
     .stat-label{font-size:.75em;color:var(--text-dim);margin-top:1px}
@@ -201,7 +204,7 @@
       font-family:inherit;
       transition:border-color .2s;
     }
-    .search-box:focus{outline:none;border-color:var(--amber)}
+    .search-box:focus{border-color:var(--amber)}
     .search-box::placeholder{color:var(--text-dim)}
     /* ── Buttons ── */
     .btn{
@@ -218,8 +221,8 @@
     .btn-success:hover{background:#3A7A4C;border-color:#3A7A4C}
     .btn-danger{background:var(--danger);border-color:var(--danger);color:#fff}
     .btn-danger:hover{background:#A83030;border-color:#A83030}
-    .btn-warning{background:var(--medium);border-color:var(--medium);color:#fff}
-    .btn-warning:hover{background:#A86010;border-color:#A86010}
+    .btn-warning{background:var(--warn-fill);border-color:var(--warn-fill);color:#fff}
+    .btn-warning:hover{background:#8E500E;border-color:#8E500E}
     .btn-info{background:var(--info);border-color:var(--info);color:#fff}
     .btn-info:hover{background:#2E60A0;border-color:#2E60A0}
     .btn-small{padding:5px 10px;font-size:.8em}
@@ -229,10 +232,10 @@
       padding:12px 16px;background:var(--surface);
       border-bottom:1px solid var(--border);
       display:flex;gap:12px;flex-wrap:wrap;align-items:center;
-      transition:max-height .25s,padding .25s,opacity .25s;
+      transition:opacity .25s;
       overflow:hidden;max-height:200px;opacity:1;
     }
-    .filter-section.collapsed{max-height:0;padding:0 16px;border-bottom:none;opacity:0}
+    .filter-section.collapsed{max-height:0;padding:0 16px;border-bottom:none;opacity:0;visibility:hidden}
     .filter-group{display:flex;align-items:center;gap:6px}
     .filter-group label{font-weight:500;color:var(--text-dim);font-size:.82em;white-space:nowrap}
     .filter-group select{
@@ -240,7 +243,7 @@
       font-size:.82em;background:var(--surface-inset);color:var(--text);
       font-family:inherit;
     }
-    .filter-group select:focus{outline:none;border-color:var(--amber)}
+    .filter-group select:focus{border-color:var(--amber)}
     /* ── Task list ── */
     .todo-list{padding:0;max-height:65vh;overflow-y:auto}
     .todo-list::-webkit-scrollbar{width:4px}
@@ -297,12 +300,12 @@
       text-transform:uppercase;letter-spacing:.04em;
       white-space:nowrap;
     }
-    .priority-badge.priority-high{background:rgba(201,64,64,.2);color:#E07070;border:1px solid rgba(201,64,64,.35)}
-    .priority-badge.priority-medium{background:rgba(200,120,32,.2);color:#E09050;border:1px solid rgba(200,120,32,.35)}
-    .priority-badge.priority-low{background:rgba(62,120,168,.2);color:#6898C8;border:1px solid rgba(62,120,168,.35)}
-    .notification-badge{background:rgba(130,70,160,.2);color:#9070C0;border:1px solid rgba(130,70,160,.35)}
-    .category-badge{background:rgba(30,130,160,.2);color:#50A8C0;border:1px solid rgba(30,130,160,.35)}
-    .overdue-badge{background:rgba(201,64,64,.2);color:#E07070;border:1px solid rgba(201,64,64,.35)}
+    .priority-badge.priority-high{background:rgba(201,64,64,.2);color:var(--bad-text);border:1px solid rgba(201,64,64,.35)}
+    .priority-badge.priority-medium{background:rgba(200,120,32,.2);color:var(--warn-text);border:1px solid rgba(200,120,32,.35)}
+    .priority-badge.priority-low{background:rgba(62,120,168,.2);color:var(--info-text);border:1px solid rgba(62,120,168,.35)}
+    .notification-badge{background:rgba(130,70,160,.2);color:var(--note-text);border:1px solid rgba(130,70,160,.35)}
+    .category-badge{background:rgba(30,130,160,.2);color:var(--cat-text);border:1px solid rgba(30,130,160,.35)}
+    .overdue-badge{background:rgba(201,64,64,.2);color:var(--bad-text);border:1px solid rgba(201,64,64,.35)}
     /* ── Initials input ── */
     .initials-input{
       width:84px;padding:5px 8px;
@@ -315,7 +318,7 @@
     /* ── Comments ── */
     .comments-section{margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
     .comment{background:var(--surface-inset);padding:8px 10px;border-radius:5px;margin-bottom:6px;font-size:.82em}
-    .comment-author{font-weight:600;color:var(--amber);margin-bottom:3px;font-size:.85em}
+    .comment-author{font-weight:600;color:var(--accent-text);margin-bottom:3px;font-size:.85em}
     .comment-text{color:var(--text-dim)}
     .comment-input-group{display:flex;gap:7px;margin-top:7px}
     .kiosk-noauth .comment-input-group,.kiosk-noauth #printAutoAssign,.kiosk-noauth label:has(#printAutoAssign){display:none}
@@ -324,11 +327,11 @@
       border-radius:5px;font-size:.85em;
       background:var(--surface-inset);color:var(--text);font-family:inherit;
     }
-    .comment-input:focus{outline:none;border-color:var(--amber)}
+    .comment-input:focus{border-color:var(--amber)}
     /* ── State messages ── */
     .loading{text-align:center;padding:48px;color:var(--text-dim);font-size:.95em}
-    .error{background:rgba(201,64,64,.12);color:#E07070;border:1px solid rgba(201,64,64,.3);padding:12px 16px;border-radius:6px;margin:16px}
-    .success{background:rgba(74,140,92,.12);color:#6AAC80;border:1px solid rgba(74,140,92,.3);padding:8px 14px;border-radius:5px;margin:8px 0;font-size:.88em;text-align:center}
+    .error{background:rgba(201,64,64,.12);color:var(--bad-text);border:1px solid rgba(201,64,64,.3);padding:12px 16px;border-radius:6px;margin:16px}
+    .success{background:rgba(74,140,92,.12);color:var(--ok-text);border:1px solid rgba(74,140,92,.3);padding:8px 14px;border-radius:5px;margin:8px 0;font-size:.88em;text-align:center}
     /* ── Modal ── */
     .modal{display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;background:rgba(0,0,0,.7);animation:fadeIn .2s}
     @keyframes fadeIn{from{opacity:0}to{opacity:1}}
@@ -362,7 +365,7 @@
       background:var(--surface-inset);color:var(--text);
       transition:border-color .2s;
     }
-    .form-group input:focus,.form-group textarea:focus,.form-group select:focus{outline:none;border-color:var(--amber)}
+    .form-group input:focus,.form-group textarea:focus,.form-group select:focus{border-color:var(--amber)}
     .form-group textarea{resize:vertical;min-height:80px;line-height:1.5}
     .form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
     .checkbox-group{
@@ -374,13 +377,13 @@
     .checkbox-group label{margin:0;cursor:pointer;font-weight:400;font-size:.9em}
     .notification-info{
       background:rgba(62,120,168,.1);border:1px solid rgba(62,120,168,.25);
-      padding:10px 12px;border-radius:6px;margin-top:8px;font-size:.85em;color:#6898C8;
+      padding:10px 12px;border-radius:6px;margin-top:8px;font-size:.85em;color:var(--info-text);
     }
     .email-input-group{display:none;margin-top:8px}
     .email-input-group.active{display:block}
     .email-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
     .email-tag{
-      background:rgba(62,120,168,.2);color:#6898C8;
+      background:rgba(62,120,168,.2);color:var(--info-text);
       border:1px solid rgba(62,120,168,.3);
       padding:4px 10px;border-radius:4px;font-size:.82em;
       display:flex;align-items:center;gap:5px;
@@ -499,9 +502,9 @@
     .print-option-label{font-weight:600;font-size:.9em;color:var(--text)}
     .print-option-sub{font-size:.76em;color:var(--text-dim);margin-top:3px}
     .printer-status{padding:9px 12px;border-radius:5px;font-size:.85em;margin-top:10px;display:none}
-    .printer-status.ok{background:rgba(74,140,92,.12);color:#6AAC80;border:1px solid rgba(74,140,92,.3);display:block}
-    .printer-status.err{background:rgba(201,64,64,.12);color:#E07070;border:1px solid rgba(201,64,64,.3);display:block}
-    .printer-status.info{background:rgba(62,120,168,.1);color:#6898C8;border:1px solid rgba(62,120,168,.25);display:block}
+    .printer-status.ok{background:rgba(74,140,92,.12);color:var(--ok-text);border:1px solid rgba(74,140,92,.3);display:block}
+    .printer-status.err{background:rgba(201,64,64,.12);color:var(--bad-text);border:1px solid rgba(201,64,64,.3);display:block}
+    .printer-status.info{background:rgba(62,120,168,.1);color:var(--info-text);border:1px solid rgba(62,120,168,.25);display:block}
     /* ── QR / NFC pairing ── */
     #qrDisplayModal .modal-content{max-width:380px;text-align:center}
     #qrCanvas{margin:14px auto;display:block;border:2px solid var(--border);border-radius:6px}
@@ -526,7 +529,20 @@
     }
     #receiptPreview{display:none}
     /* ── Focus accessibility ── */
-    :focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+    :focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+    button,select,summary,label[for],input[type=checkbox],input[type=radio],input[type=file]{cursor:pointer}
+    button:disabled,select:disabled{cursor:not-allowed;opacity:.5}
+    button.close{background:none;border:none;font-family:inherit;min-width:44px;min-height:44px}
+    button.bare{background:none;border:none;color:inherit;font:inherit;padding:0;cursor:pointer}
+    button.stat-item{background:none;border-top:none;border-left:none;border-bottom:none;font:inherit;color:inherit}
+    button.remove,button.file-item-remove{background:none;border:none;font:inherit;min-width:32px;min-height:32px}
+    th button.bare{font-weight:inherit;min-height:32px}
+    label:has(>input[type=file]:focus-visible){outline:2px solid var(--accent-text);outline-offset:2px}
+    #regStatusIcon:empty,#pendingBadge:empty{display:none!important}
+    #usersExpandBtn,.dark-mode-toggle{font-family:inherit}
+    #usersModalContent>:not(.modal-header),#avatarPickerModal .modal-content>:not(.modal-header),#taskDetailBody{margin-left:16px;margin-right:16px}
+    @media (pointer:coarse){#userAvatarEmoji,#usersExpandBtn{min-width:44px;min-height:44px}}
+    @media (pointer:coarse){.btn,.btn-small,.stats-tab,.dark-mode-toggle,.sign-out-btn,select,.modal input:not([type=checkbox]):not([type=radio]),#usersTableWrap button,#pendingRequestsWrap button{min-height:44px}}
     @media (prefers-reduced-motion:reduce){
       *{animation:none!important;transition:none!important}
     }
@@ -535,40 +551,39 @@
 <body>
   <!-- PWA Install Banner -->
   <div id="pwaInstallBanner" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:10000;background:var(--surface-raised);border-top:1px solid var(--border);padding:12px 16px;align-items:center;gap:12px;box-shadow:0 -4px 16px rgba(0,0,0,.18)">
-    <span style="font-size:1.4rem">🎭</span>
     <div style="flex:1;min-width:0">
-      <div style="font-weight:600;font-size:.9rem;color:var(--text)">Add to Home Screen</div>
+      <div style="font-weight:600;font-size:.9rem;color:var(--text)">Add to home screen</div>
       <div style="font-size:.8rem;color:var(--text-dim)">Install Theatre Tasks for quick access</div>
     </div>
-    <button onclick="pwaInstall()" style="padding:8px 16px;border-radius:8px;border:none;background:var(--amber);color:#fff;font-size:.85rem;font-weight:600;cursor:pointer;white-space:nowrap">Install</button>
-    <button onclick="pwaDismiss()" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:.85rem;cursor:pointer">✕</button>
+    <button onclick="pwaInstall()" style="padding:8px 16px;border-radius:8px;border:none;background:var(--accent);color:#fff;font-size:.85rem;font-weight:600;cursor:pointer;white-space:nowrap">Install</button>
+    <button onclick="pwaDismiss()" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text-dim);font-size:.85rem;cursor:pointer">Not now</button>
   </div>
 
   <div id="mainApp" class="container">
     <div class="header">
       <div class="header-left">
-        <h1><span class="curtain">▍</span> Theatre To-Do</h1>
-        <p>Culver-Stockton College &mdash; Technical Theatre</p>
+        <h1>Theatre To-Do</h1>
+        <p>Culver-Stockton College Technical Theatre</p>
       </div>
       <div class="header-right">
-        <button class="dark-mode-toggle" onclick="toggleDarkMode()" title="Toggle light/dark mode" id="darkModeBtn">☀️</button>
+        <button class="dark-mode-toggle" onclick="toggleDarkMode()" title="Switch between light and dark" id="darkModeBtn">Light</button>
         <div class="user-info" id="userInfo" style="display:none;">
-          <button class="btn btn-small" id="manageUsersBtn" onclick="openUsersModal()" style="display:none;font-size:.8rem;padding:5px 10px;position:relative">👥 Users<span id="pendingNavBadge" style="display:none;position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:8px;background:#E07070;color:#fff;font-size:.65rem;font-weight:700;line-height:16px;text-align:center;padding:0 3px"></span></button>
-          <span id="userAvatarEmoji" onclick="openAvatarPicker()" title="Change your avatar"
-            style="font-size:1.3rem;cursor:pointer;line-height:1;user-select:none" aria-label="Change avatar">🎭</span>
+          <button class="btn btn-small" id="manageUsersBtn" onclick="openUsersModal()" style="display:none;font-size:.8rem;padding:5px 10px;position:relative">Users<span id="pendingNavBadge" style="display:none;position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:8px;background:var(--danger);color:#fff;font-size:.65rem;font-weight:700;line-height:16px;text-align:center;padding:0 3px"></span></button>
+          <button type="button" class="bare" id="userAvatarEmoji" onclick="openAvatarPicker()" title="Change your avatar"
+            style="font-size:1.3rem;cursor:pointer;line-height:1;user-select:none" aria-label="Change avatar">🎭</button>
           <img id="userAvatar" class="user-avatar" alt="User"/>
           <span id="userName"></span>
           <select id="autoLogoutSelect" class="sign-out-btn" onchange="setAutoLogout(this.value)" title="Sign out automatically after this long with no activity" aria-label="Auto sign-out">
-            <option value="0">⏱ Off</option>
-            <option value="15">⏱ 15 min</option>
-            <option value="30">⏱ 30 min</option>
-            <option value="60">⏱ 1 hr</option>
-            <option value="90">⏱ 1½ hr</option>
-            <option value="120">⏱ 2 hr</option>
+            <option value="0">Off</option>
+            <option value="15">15 min</option>
+            <option value="30">30 min</option>
+            <option value="60">1 hr</option>
+            <option value="90">1½ hr</option>
+            <option value="120">2 hr</option>
           </select>
-          <button class="sign-out-btn" onclick="signOut()">Sign Out</button>
+          <button class="sign-out-btn" onclick="signOut()">Sign out</button>
         </div>
-        <div id="autoLogoutWarn" style="display:none;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10000;max-width:92vw;padding:14px 18px;border-radius:12px;background:var(--surface);color:var(--text);border:1px solid var(--amber,#E0A040);box-shadow:0 8px 32px rgba(0,0,0,.35);font-size:.9rem;text-align:center">
+        <div id="autoLogoutWarn" style="display:none;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10000;max-width:92vw;padding:14px 18px;border-radius:12px;background:var(--surface);color:var(--text);border:1px solid var(--amber);box-shadow:0 8px 32px rgba(0,0,0,.35);font-size:.9rem;text-align:center">
           You'll be signed out in <strong id="autoLogoutCount">60</strong>s for inactivity.
           <button onclick="autoLogoutActivity(true)" style="margin-left:10px;padding:6px 14px;border-radius:7px;border:none;background:var(--accent);color:#fff;font-weight:700;cursor:pointer">Stay signed in</button>
         </div>
@@ -601,27 +616,27 @@
 
     <div id="mainContent">
       <div class="stats" id="stats">
-        <div class="stat-item stat-click" onclick="openStatsModal('total')" title="See all tasks"><div class="stat-number" id="totalTasks">0</div><div class="stat-label">Total Tasks</div></div>
-        <div class="stat-item stat-click" onclick="openStatsModal('completed')" title="See completed tasks"><div class="stat-number" id="completedTasks">0</div><div class="stat-label">Completed</div></div>
-        <div class="stat-item stat-click" onclick="openStatsModal('progress')" title="See tasks in progress"><div class="stat-number" id="progressTasks">0</div><div class="stat-label">In Progress</div></div>
-        <div class="stat-item stat-click" onclick="openStatsModal('pending')" title="See pending tasks"><div class="stat-number" id="pendingTasks">0</div><div class="stat-label">Pending</div></div>
+        <button type="button" class="stat-item stat-click" onclick="openStatsModal('total')" title="See all tasks"><span class="stat-number" id="totalTasks" style="display:block">0</span><span class="stat-label" style="display:block">Total tasks</span></button>
+        <button type="button" class="stat-item stat-click" onclick="openStatsModal('completed')" title="See completed tasks"><span class="stat-number" id="completedTasks" style="display:block">0</span><span class="stat-label" style="display:block">Completed</span></button>
+        <button type="button" class="stat-item stat-click" onclick="openStatsModal('progress')" title="See tasks in progress"><span class="stat-number" id="progressTasks" style="display:block">0</span><span class="stat-label" style="display:block">In progress</span></button>
+        <button type="button" class="stat-item stat-click" onclick="openStatsModal('pending')" title="See pending tasks"><span class="stat-number" id="pendingTasks" style="display:block">0</span><span class="stat-label" style="display:block">Pending</span></button>
       </div>
 
       <div class="action-bar">
-        <input type="text" class="search-box" id="searchBox" placeholder="🔍 Search tasks..." oninput="applyFilters()"/>
-        <button class="btn btn-success" onclick="openTaskModal()" id="createBtn" style="display:none;">➕ New</button>
-        <button class="btn toggle-section-btn" onclick="toggleFilters()"><span id="filterToggleIcon">🔽</span> Filter</button>
-        <button class="btn" onclick="openPrinterSettings()">🖨️ Print</button>
-        <button class="btn" onclick="loadTasks()">↻</button>
-        <button class="btn btn-danger" id="bulkModeBtn" onclick="toggleBulkMode()" style="display:none">☑️ Select</button>
+        <input type="text" class="search-box" id="searchBox" placeholder="Search tasks" aria-label="Search tasks" oninput="applyFilters()"/>
+        <button class="btn btn-success" onclick="openTaskModal()" id="createBtn" style="display:none;">New</button>
+        <button class="btn toggle-section-btn" onclick="toggleFilters()"><span id="filterToggleIcon" aria-hidden="true">▾</span> Filter</button>
+        <button class="btn" onclick="openPrinterSettings()">Print</button>
+        <button class="btn" onclick="loadTasks()">Refresh</button>
+        <button class="btn btn-danger" id="bulkModeBtn" onclick="toggleBulkMode()" style="display:none">Select</button>
       </div>
 
       <!-- Bulk-delete toolbar (admin only, visible in bulk mode) -->
       <div id="bulkBar">
-        <input type="checkbox" class="bulk-select-cb" id="selectAllCb" onchange="bulkSelectAll(this.checked)" title="Select all visible">
-        <span id="bulkCount" style="font-weight:600;color:var(--amber)">0 selected</span>
-        <button class="btn btn-danger" onclick="bulkDeleteSelected()" style="padding:5px 12px">🗑️ Delete selected</button>
-        <button class="btn" onclick="toggleBulkMode()" style="padding:5px 12px">✕ Cancel</button>
+        <input type="checkbox" class="bulk-select-cb" id="selectAllCb" onchange="bulkSelectAll(this.checked)" title="Select all visible" aria-label="Select all visible tasks">
+        <span id="bulkCount" style="font-weight:600;color:var(--accent-text)">0 selected</span>
+        <button class="btn btn-danger" onclick="bulkDeleteSelected()" style="padding:5px 12px">Delete selected</button>
+        <button class="btn" onclick="toggleBulkMode()" style="padding:5px 12px">Cancel</button>
         <span style="font-size:.78em;color:var(--text-dim);margin-left:4px">Rows are cleared, not removed from the sheet</span>
       </div>
 
@@ -637,18 +652,18 @@
           <select id="categoryFilter" onchange="applyFilters()"><option value="all">All</option></select>
         </div>
         <div class="filter-group">
-          <label for="creatorFilter">Created By:</label>
+          <label for="creatorFilter">Created by:</label>
           <select id="creatorFilter" onchange="applyFilters()"><option value="all">All</option></select>
         </div>
         <div class="filter-group">
-          <label for="assignedFilter">Assigned To:</label>
+          <label for="assignedFilter">Assigned to:</label>
           <select id="assignedFilter" onchange="applyFilters()"><option value="all">All</option></select>
         </div>
         <div class="filter-group">
-          <label for="dueDateFilter">Due Date:</label>
+          <label for="dueDateFilter">Due date:</label>
           <select id="dueDateFilter" onchange="applyFilters()">
             <option value="all">All</option><option value="overdue">Overdue</option><option value="today">Today</option>
-            <option value="week">This Week</option><option value="month">This Month</option>
+            <option value="week">This week</option><option value="month">This month</option>
           </select>
         </div>
         <div class="filter-group">
@@ -660,7 +675,7 @@
       </div>
 
       <div class="todo-list" id="todoList">
-        <div class="loading">Loading tasks from Google Sheets...</div>
+        <div class="loading">Loading tasks from Google Sheets…</div>
       </div>
     </div>
   </div>
@@ -672,14 +687,14 @@
   <div id="statsModal" class="modal" onclick="if(event.target===this)closeStatsModal()">
     <div class="modal-content" style="max-width:560px">
       <div class="modal-header">
-        <h2>📊 Task Totals</h2>
-        <span class="close" onclick="closeStatsModal()">&times;</span>
+        <h2>Task totals</h2>
+        <button type="button" class="close" onclick="closeStatsModal()" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
           <button class="stats-tab" id="statsTab-total" onclick="showStatsTab('total')">Total <strong id="statsCount-total"></strong></button>
           <button class="stats-tab" id="statsTab-completed" onclick="showStatsTab('completed')">Completed <strong id="statsCount-completed"></strong></button>
-          <button class="stats-tab" id="statsTab-progress" onclick="showStatsTab('progress')">In Progress <strong id="statsCount-progress"></strong></button>
+          <button class="stats-tab" id="statsTab-progress" onclick="showStatsTab('progress')">In progress <strong id="statsCount-progress"></strong></button>
           <button class="stats-tab" id="statsTab-pending" onclick="showStatsTab('pending')">Pending <strong id="statsCount-pending"></strong></button>
         </div>
         <div id="statsBreakdown" style="font-size:.82rem;color:var(--text-dim);margin-bottom:8px"></div>
@@ -691,8 +706,8 @@
   <div id="printerModal" class="modal">
     <div class="modal-content" style="max-width:420px">
       <div class="modal-header">
-        <h2>🖨️ Print Task List</h2>
-        <span class="close" onclick="closePrinterSettings()">&times;</span>
+        <h2>Print the task list</h2>
+        <button type="button" class="close" onclick="closePrinterSettings()" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
 
@@ -700,16 +715,14 @@
         <div class="form-group">
           <label>How do you want to print?</label>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px">
-            <label id="printOptRegular" class="print-option-card active" onclick="selectPrintMethod('browser')">
-              <input type="radio" name="printMethod" value="browser" checked style="display:none">
-              <div class="print-option-icon">🖥️</div>
-              <div class="print-option-label">Regular Printer</div>
+            <label id="printOptRegular" class="print-option-card active">
+              <input type="radio" name="printMethod" value="browser" checked onchange="selectPrintMethod('browser')">
+              <div class="print-option-label">Regular printer</div>
               <div class="print-option-sub">Uses browser print dialog</div>
             </label>
-            <label id="printOptTap" class="print-option-card" onclick="selectPrintMethod('bridge')">
-              <input type="radio" name="printMethod" value="bridge" style="display:none">
-              <div class="print-option-icon">📲</div>
-              <div class="print-option-label">Tap / Scan to Print</div>
+            <label id="printOptTap" class="print-option-card">
+              <input type="radio" name="printMethod" value="bridge" onchange="selectPrintMethod('bridge')">
+              <div class="print-option-label">Tap or scan to print</div>
               <div class="print-option-sub">NFC tag or QR code</div>
             </label>
           </div>
@@ -744,12 +757,12 @@
               <option value="custom">Custom size…</option>
             </select>
             <div id="customPaperRow" style="display:none;gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap">
-              <input type="number" id="customPaperW" placeholder="Width" min="1" step="0.1"
+              <input type="number" id="customPaperW" placeholder="Width" aria-label="Paper width" min="1" step="0.1"
                 style="width:90px;padding:6px 8px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--offwhite);font-size:.85em">
               <span style="color:var(--text-dim)">×</span>
-              <input type="number" id="customPaperH" placeholder="Height" min="1" step="0.1"
+              <input type="number" id="customPaperH" placeholder="Height" aria-label="Paper height" min="1" step="0.1"
                 style="width:90px;padding:6px 8px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--offwhite);font-size:.85em">
-              <select id="customPaperUnit" style="padding:6px 8px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--offwhite);font-size:.85em">
+              <select id="customPaperUnit" aria-label="Paper size unit" style="padding:6px 8px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--offwhite);font-size:.85em">
                 <option value="in">in</option>
                 <option value="mm">mm</option>
                 <option value="cm">cm</option>
@@ -771,10 +784,10 @@
           </div>
           <input type="hidden" id="bridgeAuth" value="">
           <div class="connect-row" style="margin-top:4px">
-            <button class="btn btn-small btn-info" onclick="testBridgeConnection()">🔌 Test</button>
-            <button class="btn btn-small" onclick="showQrCode()">📱 Show QR/NFC</button>
-            <button class="btn btn-small btn-warning" onclick="openScanMode('qr')">📷 Scan QR</button>
-            <button class="btn btn-small" id="nfcScanLaunchBtn" onclick="openScanMode('nfc')">📳 Tap NFC</button>
+            <button class="btn btn-small btn-info" onclick="testBridgeConnection()">Test</button>
+            <button class="btn btn-small" onclick="showQrCode()">Show QR/NFC</button>
+            <button class="btn btn-small btn-warning" onclick="openScanMode('qr')">Scan QR</button>
+            <button class="btn btn-small" id="nfcScanLaunchBtn" onclick="openScanMode('nfc')">Tap NFC</button>
           </div>
           <div id="bridgeStatus" class="printer-status"></div>
         </div>
@@ -782,7 +795,7 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-cancel" onclick="closePrinterSettings()">Cancel</button>
-        <button class="btn btn-success" onclick="savePrinterSettings()">🖨️ Print</button>
+        <button class="btn btn-success" onclick="savePrinterSettings()">Print</button>
       </div>
     </div>
   </div>
@@ -791,23 +804,23 @@
   <div id="qrDisplayModal" class="modal">
     <div class="modal-content">
       <div class="modal-header">
-        <h2>📡 Printer Connection Code</h2>
-        <span class="close" onclick="closeQrDisplay()">&times;</span>
+        <h2>Printer connection code</h2>
+        <button type="button" class="close" onclick="closeQrDisplay()" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body" style="text-align:center">
         <p style="color:var(--text-dim);font-size:.9em;margin-bottom:12px">
-          Scan this QR code on any device to instantly configure the printer bridge URL —
+          Scan this QR code on any device to set up the printer bridge URL,
           or tap an NFC tag to write the URL to it.
         </p>
         <canvas id="qrCanvas" width="240" height="240"></canvas>
         <div class="qr-url-display" id="qrUrlDisplay"></div>
         <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">
-          <button class="btn btn-info" onclick="downloadQrCode()">⬇️ Download QR</button>
-          <button class="btn" id="nfcWriteBtn" onclick="writeNfcTag()">📳 Write NFC Tag</button>
+          <button class="btn btn-info" onclick="downloadQrCode()">Download QR</button>
+          <button class="btn" id="nfcWriteBtn" onclick="writeNfcTag()">Write NFC tag</button>
         </div>
         <div id="nfcWriteStatus" class="printer-status" style="margin-top:12px"></div>
         <p style="font-size:.78em;color:var(--text-dim);margin-top:12px">
-          Print the QR and tape it to the printer so crew can tap/scan to connect instantly.
+          Print the QR and tape it to the printer so the crew can tap or scan to connect.
         </p>
       </div>
       <div class="modal-footer">
@@ -820,12 +833,12 @@
   <div id="scanModal" class="modal">
     <div class="modal-content">
       <div class="modal-header">
-        <h2 id="scanModalTitle">📷 Scan Printer QR Code</h2>
-        <span class="close" onclick="closeScanModal()">&times;</span>
+        <h2 id="scanModalTitle">Scan Printer QR Code</h2>
+        <button type="button" class="close" onclick="closeScanModal()" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
         <div id="nfcScanPanel" style="display:none;text-align:center;padding:20px 0">
-          <div class="nfc-animate">📳</div>
+          <svg class="nfc-animate" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 9v6M20 9v6"/></svg>
           <p style="margin-top:12px;font-weight:600;color:var(--text)">Hold your phone near the NFC tag on the printer</p>
           <p style="font-size:.85em;color:var(--text-dim);margin-top:8px">Keep the device still until the tag is read…</p>
           <div id="nfcReadStatus" class="printer-status" style="margin-top:16px"></div>
@@ -847,14 +860,14 @@
   <div id="taskModal" class="modal">
     <div class="modal-content">
       <div class="modal-header">
-        <h2 id="modalTitle">Create New Task</h2>
-        <span class="close" onclick="closeTaskModal()">&times;</span>
+        <h2 id="modalTitle">Create a task</h2>
+        <button type="button" class="close" onclick="closeTaskModal()" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
         <form id="taskForm" onsubmit="saveTask(event)">
           <input type="hidden" id="editTaskId" />
           <div class="form-group">
-            <label for="taskTitle">Task Title *</label>
+            <label for="taskTitle">Task title *</label>
             <input type="text" id="taskTitle" required placeholder="Enter task title"/>
           </div>
           <div class="form-group">
@@ -879,46 +892,46 @@
 
           <div class="form-row">
             <div class="form-group">
-              <label for="taskDueDate">Due Date</label>
+              <label for="taskDueDate">Due date</label>
               <input type="date" id="taskDueDate"/>
             </div>
             <div class="form-group">
-              <label for="taskDueTime">Due Time (optional)</label>
+              <label for="taskDueTime">Due time (optional)</label>
               <input type="time" id="taskDueTime" />
             </div>
           </div>
 
           <!-- REPLACED: Select -> Input + Datalist for cross-device add & pick -->
           <div class="form-group">
-            <label for="taskAssignedToInput">Assign To</label>
+            <label for="taskAssignedToInput">Assign to</label>
             <input type="text" id="taskAssignedToInput" list="assignList" placeholder="Type a name or pick"/>
             <datalist id="assignList"></datalist>
           </div>
 
           <div class="form-group">
-            <label for="taskReminderInterval">🔔 Reminder interval (minutes)</label>
+            <label for="taskReminderInterval">Reminder interval (minutes)</label>
             <input type="number" id="taskReminderInterval" min="5" max="1440" value="60" style="width:120px"/>
             <small style="color:var(--text-dim);display:block;margin-top:4px">Assigned person is reminded at this interval until task is complete. Set 0 to disable.</small>
           </div>
 
           <div class="form-group">
-            <label>Email Notifications</label>
+            <label>Email notifications</label>
             <div class="checkbox-group">
               <input type="checkbox" id="enableNotifications" onchange="toggleEmailInput()"/>
               <label for="enableNotifications">Send email when task is completed</label>
             </div>
             <div id="emailInputGroup" class="email-input-group">
-              <label for="notificationEmails">Email Addresses (press Enter to add)</label>
+              <label for="notificationEmails">Email addresses (press Enter to add)</label>
               <input type="email" id="notificationEmails" placeholder="Enter email and press Enter"/>
               <div id="emailTags" class="email-tags"></div>
-              <div class="notification-info">💡 Email notifications will be sent when this task is marked complete.</div>
+              <div class="notification-info">Email notifications will be sent when this task is marked complete.</div>
             </div>
           </div>
 
           <div class="form-group">
             <label for="taskFiles">Attachments</label>
-            <div class="file-upload-area" id="fileUploadArea" onclick="document.getElementById('fileInput').click()">
-              <p>📎 Click to upload files or drag and drop</p>
+            <div class="file-upload-area" id="fileUploadArea" role="button" tabindex="0" onclick="document.getElementById('fileInput').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+              <p>Click to upload files or drag and drop</p>
               <p style="font-size:.85em;color:var(--text-dim);">Max 5MB per file</p>
             </div>
             <input type="file" id="fileInput" multiple style="display:none" onchange="handleFileSelect(event)"/>
@@ -928,13 +941,13 @@
       </div>
       <div class="modal-footer">
         <button class="btn btn-cancel" onclick="closeTaskModal()">Cancel</button>
-        <button class="btn btn-success" onclick="document.getElementById('taskForm').requestSubmit()">Save Task</button>
+        <button class="btn btn-success" onclick="document.getElementById('taskForm').requestSubmit()">Save task</button>
       </div>
     </div>
   </div>
 
   <!-- Mobile floating Create button (admins only; shown via JS on small screens) -->
-  <button id="mobileCreateFab" class="fab-create" onclick="openTaskModal()" aria-label="Create Task" title="Create Task">➕</button>
+  <button id="mobileCreateFab" class="fab-create" onclick="openTaskModal()" aria-label="Create a task" title="Create a task">+</button>
 
   <!-- libs -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -1055,7 +1068,7 @@ function kioskArmTokenRefresh(message){
     bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:20000;padding:14px;text-align:center;font-weight:600;background:#E0A526;color:#1F2433;font-size:1.05rem';
     document.body.appendChild(bar);
   }
-  bar.textContent = '👆 ' + (message || 'Tap anywhere to keep the list up to date');
+  bar.textContent = '' + (message || 'Tap anywhere to keep the list up to date');
   if(window._kioskTapArmed) return;
   window._kioskTapArmed = true;
   document.addEventListener('pointerdown', ()=>{
@@ -1215,11 +1228,11 @@ function usersMsg(text, color){
 async function shareSheetAndReport(email, role){
   try{
     await shareSheetWith(email, role);
-    usersMsg(`✅ Google Sheet shared with ${email}.`, '#6AAC80');
+    usersMsg(`Google Sheet shared with ${email}.`, 'var(--ok-text)');
     return true;
   }catch(err){
     console.warn('Sheet sharing failed:', err);
-    usersMsg(`⚠️ ${email} was saved, but the sheet could not be shared automatically (${err.message}). Share it from Google Sheets or tap 🔗 next to their name.`, '#E0A040');
+    usersMsg(`${email} was saved, but the sheet could not be shared automatically (${err.message}). Share it from Google Sheets or tap Share next to their name.`, 'var(--warn-text)');
     return false;
   }
 }
@@ -1647,11 +1660,11 @@ function showStatsTab(tab){
     const byPri = {High:0, Medium:0, Low:0}; let overdue=0, inProg=0;
     pending.forEach(t=>{ byPri[t.priority]=(byPri[t.priority]||0)+1; if(isOverdue(t.dueDate)) overdue++; if(t.status==='IN_PROGRESS') inProg++; });
     breakdown = `Pending: ${byPri.High||0} high · ${byPri.Medium||0} medium · ${byPri.Low||0} low` +
-      (inProg ? ` · ${inProg} in progress` : '') + (overdue ? ` · <span style="color:#E07070">${overdue} overdue</span>` : '');
+      (inProg ? ` · ${inProg} in progress` : '') + (overdue ? ` · <span style="color:var(--bad-text)">${overdue} overdue</span>` : '');
   }
   if(tab==='completed' || tab==='total'){
     const byWho = {};
-    done.forEach(t=>{ const w=(t.completedBy||'—').trim()||'—'; byWho[w]=(byWho[w]||0)+1; });
+    done.forEach(t=>{ const w=(t.completedBy||'').trim()||'no name'; byWho[w]=(byWho[w]||0)+1; });
     const top = Object.entries(byWho).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([w,n])=>`${esc(w)} ${n}`).join(' · ');
     breakdown += (breakdown ? '<br>' : '') + (done.length ? `Completed by: ${top}` : 'Nothing completed yet.');
   }
@@ -1664,17 +1677,17 @@ function showStatsTab(tab){
   document.getElementById('statsBreakdown').innerHTML = breakdown;
 
   const box = document.getElementById('statsList');
-  if(!list.length){ box.innerHTML = '<div style="padding:16px;text-align:center;color:var(--text-dim)">No tasks here.</div>'; return; }
+  if(!list.length){ box.innerHTML = '<div style="padding:16px;text-align:center;color:var(--text-dim)">None yet.</div>'; return; }
   box.innerHTML = list.map(t=>{
     const isDone = !!t.completed;
     const meta = isDone
-      ? `✅ Completed${t.completedBy?` by <strong>${esc(t.completedBy)}</strong>`:''}${t.dateCompleted?` on ${esc(t.dateCompleted)}`:''}`
+      ? `Completed${t.completedBy?` by <strong>${esc(t.completedBy)}</strong>`:''}${t.dateCompleted?` on ${esc(t.dateCompleted)}`:''}`
       : [ `<span class="badge priority-badge priority-${esc((t.priority||'medium').toLowerCase())}">${esc(t.priority)}</span>`,
-          t.status==='IN_PROGRESS' ? ('🔄 In progress' + (()=>{ const n=[...new Set((t.workers||[]).filter(w=>w.action!=='completed').map(w=>w.name))]; return n.length?` (${esc(n.join(', '))})`:''; })()) : '',
-          t.assignedTo ? `👥 ${esc(t.assignedTo)}` : '',
-          t.dueDate ? `📅 ${esc(formatDueDisplay(t.dueDate))}${isOverdue(t.dueDate)?' <span style="color:#E07070">overdue</span>':''}` : ''
+          t.status==='IN_PROGRESS' ? ('In progress' + (()=>{ const n=[...new Set((t.workers||[]).filter(w=>w.action!=='completed').map(w=>w.name))]; return n.length?` (${esc(n.join(', '))})`:''; })()) : '',
+          t.assignedTo ? `${esc(t.assignedTo)}` : '',
+          t.dueDate ? `${esc(formatDueDisplay(t.dueDate))}${isOverdue(t.dueDate)?' <span style="color:var(--bad-text)">overdue</span>':''}` : ''
         ].filter(Boolean).join(' · ');
-    return `<div class="stats-row"${isDone?' style="opacity:.8"':''}>
+    return `<div class="stats-row"${isDone?' style="opacity:.9"':''}>
       <div class="stats-row-title">${isDone?'<s>':''}${esc(t.task)}${isDone?'</s>':''}${t.category?` <span class="badge category-badge">${esc(t.category)}</span>`:''}</div>
       <div class="stats-row-meta">${meta}</div></div>`;
   }).join('');
@@ -1704,26 +1717,26 @@ function isOverdue(dueStr){
 
 function renderTasks(){
   const list=document.getElementById('todoList');
-  if(tasks.length===0){ list.innerHTML='<div class="loading">No pending tasks found. Great job! 🎉</div>'; return; }
+  if(tasks.length===0){ list.innerHTML='<div class="loading">No tasks here. Everything is done, or a filter is hiding the rest.</div>'; return; }
   const escD = v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   list.innerHTML = tasks.map(t=>{
     if(t.completed){
       return `
-      <div class="todo-item priority-${escD((t.priority||'medium').toLowerCase())}" data-id="${t.id}" style="opacity:.65">
+      <div class="todo-item priority-${escD((t.priority||'medium').toLowerCase())}" data-id="${t.id}" style="opacity:.9">
         <div class="todo-item-header">
           <div class="todo-item-left">
-            <span class="checkbox" style="display:inline-flex;align-items:center;justify-content:center;color:#6AAC80;font-weight:700" title="Completed">✓</span>
+            <span class="checkbox" style="display:inline-flex;align-items:center;justify-content:center;color:var(--ok-text);font-weight:700" title="Completed">✓</span>
             <div class="todo-content">
               <div class="todo-title-row">
                 <div class="todo-title" style="text-decoration:line-through">${t.task}</div>
-                <span class="badge" style="background:rgba(106,172,128,.18);color:#6AAC80;border:1px solid rgba(106,172,128,.35)">✅ Completed</span>
+                <span class="badge" style="background:rgba(106,172,128,.18);color:var(--ok-text);border:1px solid rgba(106,172,128,.35)">Completed</span>
                 ${t.category ? `<span class="badge category-badge">${t.category}</span>`:''}
               </div>
               ${t.description ? `<div class="todo-description">${t.description}</div>`:''}
               <div class="todo-meta">
-                ${t.completedBy ? `<div class="meta-item">✔️ Completed by: <strong>${escD(t.completedBy)}</strong></div>`:''}
-                ${t.dateCompleted ? `<div class="meta-item">📅 On: <strong>${escD(t.dateCompleted)}</strong></div>`:''}
-                ${t.assignedTo ? `<div class="meta-item">👥 Assigned to: <strong>${t.assignedTo}</strong></div>`:''}
+                ${t.completedBy ? `<div class="meta-item">Completed by: <strong>${escD(t.completedBy)}</strong></div>`:''}
+                ${t.dateCompleted ? `<div class="meta-item">On: <strong>${escD(t.dateCompleted)}</strong></div>`:''}
+                ${t.assignedTo ? `<div class="meta-item">Assigned to: <strong>${t.assignedTo}</strong></div>`:''}
               </div>
             </div>
           </div>
@@ -1737,31 +1750,31 @@ function renderTasks(){
       <div class="todo-item priority-${t.priority.toLowerCase()}" data-id="${t.id}" onclick="bulkItemClick(event,${t.id})">
         <div class="todo-item-header">
           <div class="todo-item-left">
-            <input type="checkbox" class="task-select-cb" data-task-id="${t.id}" onchange="bulkUpdateCount()" onclick="event.stopPropagation()">
-            ${canComplete ? `<input type="checkbox" class="checkbox" onchange="toggleTask(${t.id})" onclick="event.stopPropagation()">` : `<span class="checkbox" style="opacity:.3;cursor:not-allowed" title="Sign in with a full account to complete tasks">○</span>`}
+            <input type="checkbox" class="task-select-cb" aria-label="Select ${escD(t.task)}" data-task-id="${t.id}" onchange="bulkUpdateCount()" onclick="event.stopPropagation()">
+            ${canComplete ? `<input type="checkbox" class="checkbox" aria-label="Mark ${escD(t.task)} complete" onchange="toggleTask(${t.id})" onclick="event.stopPropagation()">` : `<span class="checkbox" style="opacity:.3;cursor:not-allowed" role="img" aria-label="Sign in with a full account to complete tasks" title="Sign in with a full account to complete tasks">○</span>`}
             <div class="todo-content">
               <div class="todo-title-row">
                 <div class="todo-title">${t.task}</div>
                 <span class="badge priority-badge priority-${t.priority.toLowerCase()}">${t.priority}</span>
                 ${t.category ? `<span class="badge category-badge">${t.category}</span>`:''}
-                ${t.notify ? '<span class="badge notification-badge">🔔 Notify</span>':''}
-                ${overdue ? '<span class="badge overdue-badge">⚠️ Overdue</span>':''}
-                ${t.status==='IN_PROGRESS' ? '<span class="badge" style="background:rgba(200,120,32,.2);color:#E09050;border:1px solid rgba(200,120,32,.35)">🔄 In Progress</span>':''}
+                ${t.notify ? '<span class="badge notification-badge">Notify</span>':''}
+                ${overdue ? '<span class="badge overdue-badge">Overdue</span>':''}
+                ${t.status==='IN_PROGRESS' ? '<span class="badge" style="background:rgba(200,120,32,.2);color:var(--warn-text);border:1px solid rgba(200,120,32,.35)">In progress</span>':''}
               </div>
               ${t.description ? `<div class="todo-description">${t.description}</div>`:''}
               <div class="todo-meta">
-                ${t.createdBy ? `<div class="meta-item">👤 Created by: <strong>${t.createdBy}</strong></div>` : ''}
-                ${t.assignedTo ? `<div class="meta-item">👥 Assigned to: <strong>${t.assignedTo}</strong></div>`:''}
-                ${dueDisp ? `<div class="meta-item">📅 Due: <strong>${dueDisp}</strong></div>`:''}
-                ${comments.length>0 ? `<div class="meta-item">💬 ${comments.length} comment(s)</div>`:''}
+                ${t.createdBy ? `<div class="meta-item">Created by: <strong>${t.createdBy}</strong></div>` : ''}
+                ${t.assignedTo ? `<div class="meta-item">Assigned to: <strong>${t.assignedTo}</strong></div>`:''}
+                ${dueDisp ? `<div class="meta-item">Due: <strong>${dueDisp}</strong></div>`:''}
+                ${comments.length>0 ? `<div class="meta-item">${comments.length} comment(s)</div>`:''}
               </div>
               <div class="todo-actions">
-                <button class="btn btn-small" onclick="event.stopPropagation();showTaskDetail(${t.id})" title="View task details & activity log">👁 Details${t.workers&&t.workers.length>0?` <span style="background:var(--accent);color:#fff;border-radius:9px;padding:1px 5px;font-size:.72rem">${t.workers.length}</span>`:''}</button>
-                ${isEditor ? `<button class="btn btn-small btn-info" onclick="openEditTask(${t.id})">✏️ Edit</button>` : ''}
-                ${isAdmin ? `<button class="btn btn-small btn-danger" onclick="deleteTask(${t.id})">🗑️ Delete</button>` : ''}
-                ${canComplete ? `<button class="btn btn-small ${t.status==='IN_PROGRESS'?'btn-warning':''}" onclick="markInProgress(${t.id})" title="Mark as In Progress">🔄 ${t.status==='IN_PROGRESS'?'In Progress':'Working on it'}</button>` : ''}
-                <button class="btn btn-small" onclick="toggleComments(${t.id})">💬 Comments</button>
-                <button class="btn btn-small" onclick="event.stopPropagation();printSingleTask(${t.id})" title="Print this task as a receipt">🖨️ Print</button>
+                <button class="btn btn-small" onclick="event.stopPropagation();showTaskDetail(${t.id})" title="View task details & activity log">Details${t.workers&&t.workers.length>0?` <span style="background:var(--accent);color:#fff;border-radius:9px;padding:1px 5px;font-size:.72rem">${t.workers.length}</span>`:''}</button>
+                ${isEditor ? `<button class="btn btn-small btn-info" onclick="openEditTask(${t.id})">Edit</button>` : ''}
+                ${isAdmin ? `<button class="btn btn-small btn-danger" onclick="deleteTask(${t.id})">Delete</button>` : ''}
+                ${canComplete ? `<button class="btn btn-small ${t.status==='IN_PROGRESS'?'btn-warning':''}" onclick="markInProgress(${t.id})" title="Mark as In Progress">${t.status==='IN_PROGRESS'?'In progress':'Working on it'}</button>` : ''}
+                <button class="btn btn-small" onclick="toggleComments(${t.id})">Comments</button>
+                <button class="btn btn-small" onclick="event.stopPropagation();printSingleTask(${t.id})" title="Print this task as a receipt">Print</button>
               </div>
               <div class="comments-section" id="comments-${t.id}" style="display:none;">
                 ${comments.map(c=>`
@@ -1770,14 +1783,14 @@ function renderTasks(){
                     <div class="comment-text">${c.text}</div>
                   </div>`).join('')}
                 <div class="comment-input-group">
-                  <input type="text" class="comment-input" id="comment-input-${t.id}" placeholder="Add a comment...">
+                  <input type="text" class="comment-input" id="comment-input-${t.id}" placeholder="Add a comment" aria-label="Comment on ${escD(t.task)}">
                   <button class="btn btn-small btn-success" onclick="addComment(${t.id})">Send</button>
                 </div>
               </div>
             </div>
           </div>
           <div class="todo-item-right">
-            <input type="text" class="initials-input" placeholder="Initials" maxlength="5" id="initials-${t.id}">
+            <input type="text" class="initials-input" aria-label="Your initials for ${escD(t.task)}" placeholder="Initials" maxlength="5" id="initials-${t.id}">
           </div>
         </div>
       </div>`;
@@ -1788,7 +1801,7 @@ async function toggleTask(taskId){
   const initialsInput=document.getElementById(`initials-${taskId}`);
   const initials=initialsInput?.value.trim().toUpperCase();
   if(!initials){
-    alert('Please enter your initials before marking the task as complete!');
+    alert('Please enter your initials before marking the task as complete.');
     const cb=document.querySelector(`[data-id="${taskId}"] .checkbox`); if(cb) cb.checked=false;
     return;
   }
@@ -1819,8 +1832,8 @@ async function toggleTask(taskId){
     if(task){ doneTasks.push({ ...task, completed:true, completedBy:initials, dateCompleted:today }); if(KIOSK_NOAUTH) window._kioskCompletedCount=(window._kioskCompletedCount||0)+1; }
     const idx=allTasks.findIndex(t=>t.id===taskId); if(idx!==-1) allTasks.splice(idx,1);
     const item=document.querySelector(`[data-id="${taskId}"]`);
-    item.style.background='#4caf50'; item.style.color='#fff';
-    const msg=document.createElement('div'); msg.className='success'; msg.textContent='✅ Task completed! Removed from list.'+(task && task.notify ? ' 📧 Notifications sent!':'');
+    item.style.background='#2E7D32'; item.style.color='#fff';
+    const msg=document.createElement('div'); msg.className='success'; msg.textContent='Task completed. Removed from list.'+(task && task.notify ? ' Notifications sent.':'');
     item.parentElement.insertBefore(msg,item);
     setTimeout(()=>{ msg.remove(); item.remove(); updateStats(); applyFilters(); },1500);
   }catch(e){
@@ -1834,7 +1847,7 @@ function showTaskDetail(taskId){
   const modal = document.getElementById('taskDetailModal');
   const workers = task.workers || [];
   let comments=[]; try{ comments=task.comments ? JSON.parse(task.comments) : []; }catch(e){}
-  const dueDisp = task.dueDate ? formatDueDisplay(task.dueDate) : '—';
+  const dueDisp = task.dueDate ? formatDueDisplay(task.dueDate) : 'None';
   const overdue = isOverdue(task.dueDate);
 
   // Build workers timeline
@@ -1842,7 +1855,6 @@ function showTaskDetail(taskId){
     ? `<p style="color:var(--text-dim);font-size:.85rem;margin:8px 0">No one has logged activity on this task yet.</p>`
     : `<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
         ${workers.map(w=>{
-          const icon = w.action==='completed' ? '✅' : '🔄';
           const label = w.action==='completed' ? 'completed' : 'worked on it';
           const avatar = (()=>{
             const u = usersList.find(u=>u.name===w.name || u.email===w.name);
@@ -1852,7 +1864,7 @@ function showTaskDetail(taskId){
             <span style="font-size:1.2rem">${avatar}</span>
             <div>
               <strong style="font-size:.9rem">${w.name}</strong>
-              <span style="color:var(--text-dim);font-size:.82rem"> ${icon} ${label}</span>
+              <span style="color:var(--text-dim);font-size:.82rem"> ${label}</span>
               <div style="font-size:.78rem;color:var(--text-dim)">${w.date||''}</div>
             </div>
           </div>`;
@@ -1864,18 +1876,18 @@ function showTaskDetail(taskId){
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">
       <span class="badge priority-badge priority-${task.priority.toLowerCase()}">${task.priority}</span>
       ${task.category ? `<span class="badge category-badge">${task.category}</span>` : ''}
-      ${task.status==='IN_PROGRESS' ? '<span class="badge" style="background:rgba(200,120,32,.2);color:#E09050;border:1px solid rgba(200,120,32,.35)">🔄 In Progress</span>' : ''}
-      ${overdue ? '<span class="badge overdue-badge">⚠️ Overdue</span>' : ''}
+      ${task.status==='IN_PROGRESS' ? '<span class="badge" style="background:rgba(200,120,32,.2);color:var(--warn-text);border:1px solid rgba(200,120,32,.35)">In progress</span>' : ''}
+      ${overdue ? '<span class="badge overdue-badge">Overdue</span>' : ''}
     </div>
     ${task.description ? `<p style="margin:0 0 12px;color:var(--text-dim);font-size:.9rem">${task.description}</p>` : ''}
     <div style="display:flex;flex-direction:column;gap:5px;font-size:.88rem;margin-bottom:16px">
-      ${task.assignedTo ? `<div>👥 <strong>Assigned to:</strong> ${task.assignedTo}</div>` : ''}
-      <div>📅 <strong>Due:</strong> ${dueDisp}</div>
-      ${comments.length>0 ? `<div>💬 <strong>${comments.length} comment${comments.length!==1?'s':''}</strong></div>` : ''}
+      ${task.assignedTo ? `<div><strong>Assigned to:</strong> ${task.assignedTo}</div>` : ''}
+      <div><strong>Due:</strong> ${dueDisp}</div>
+      ${comments.length>0 ? `<div><strong>${comments.length} comment${comments.length!==1?'s':''}</strong></div>` : ''}
     </div>
     <div style="border-top:1px solid var(--border);padding-top:14px">
       <h4 style="margin:0 0 8px;font-size:.9rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em">
-        👷 Activity Log (${workers.length})
+        Activity log (${workers.length})
       </h4>
       ${workersHtml}
     </div>
@@ -1889,7 +1901,7 @@ function closeTaskDetail(){
 
 function sendNotification(task,completedBy,dateCompleted){
   const emails=task.notificationEmails.split(',').map(e=>e.trim());
-  console.log('📧 Notify:', emails, {task:task.task,completedBy,dateCompleted});
+  console.log('Notify:', emails, {task:task.task,completedBy,dateCompleted});
 }
 
 async function markInProgress(taskId){
@@ -1965,18 +1977,18 @@ function showInPageReminder(task){
   if(existing) return; // already showing
   const banner = document.createElement('div');
   banner.id = `reminder-${task.id}`;
-  banner.style.cssText='position:fixed;top:70px;right:16px;z-index:9999;background:var(--accent);color:#fff;padding:16px 20px;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.4);max-width:340px;font-size:14px;';
+  banner.style.cssText='position:fixed;top:70px;right:16px;z-index:9999;background:var(--accent);color:#fff;padding:16px 20px;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,.3);max-width:340px;font-size:14px;';
   banner.innerHTML=`
-    <div style="font-weight:700;margin-bottom:8px">🔔 Task Reminder</div>
+    <div style="font-weight:700;margin-bottom:8px">Task reminder</div>
     <div style="margin-bottom:12px"><strong>${task.task}</strong><br><small>Assigned to: ${task.assignedTo}</small></div>
     <div style="display:flex;gap:8px;">
-      <button onclick="reminderComplete(${task.id})" style="flex:1;padding:7px;background:#4caf50;color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:600">✅ Done</button>
-      <button onclick="reminderStillWorking(${task.id})" style="flex:1;padding:7px;background:rgba(255,255,255,.2);color:#fff;border:none;border-radius:7px;cursor:pointer">🔄 Still on it</button>
+      <button onclick="reminderComplete(${task.id})" style="flex:1;padding:7px;background:#2E7D32;color:#fff;border:none;border-radius:7px;cursor:pointer;font-weight:600">Done</button>
+      <button onclick="reminderStillWorking(${task.id})" style="flex:1;padding:7px;background:transparent;color:#fff;border:1px solid #fff;border-radius:7px;cursor:pointer">Still on it</button>
     </div>`;
   document.body.appendChild(banner);
   // Also try browser notification
   if(Notification.permission === 'granted'){
-    const n = new Notification('🔔 Task Reminder — '+task.task,{
+    const n = new Notification('Task reminder: '+task.task,{
       body:'Are you done? Tap to open the task list.',
       icon:'/tasks/icon-192.png'
     });
@@ -2093,7 +2105,7 @@ async function saveTask(e){
   const notify=document.getElementById('enableNotifications').checked;
   const emails=notificationEmails.join(',');
 
-  if(!title) return alert('Please enter a task title!');
+  if(!title) return alert('Please enter a task title.');
 
   const reminderMins = parseInt(document.getElementById('taskReminderInterval')?.value)||60;
   // Sheet columns A–O: Task, Description, Priority, DueDate, DueTime,
@@ -2120,7 +2132,7 @@ async function saveTask(e){
       });
     }
     const list=document.getElementById('todoList');
-    const msg=document.createElement('div'); msg.className='success'; msg.textContent=editingTaskId?'✅ Task updated successfully!':'✅ Task created successfully!';
+    const msg=document.createElement('div'); msg.className='success'; msg.textContent=editingTaskId?'Task updated.':'Task created.';
     list.insertBefore(msg,list.firstChild); setTimeout(()=>msg.remove(),2000);
 
     closeTaskModal(); loadTasks();
@@ -2129,6 +2141,39 @@ async function saveTask(e){
     alert('Error saving task: '+msg);
   }
 }
+
+// Dialogs: announce them, move focus in when they open and back when they close, and let Escape close them.
+const _dlgOpener = new WeakMap();
+function syncDialog(el){
+  const open = el.isConnected && getComputedStyle(el).display!=='none';
+  if(open && !_dlgOpener.has(el)){
+    _dlgOpener.set(el, document.activeElement);
+    const h = el.querySelector('h2,h3');
+    if(h && !h.id) h.id = el.id+'Heading';
+    el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true');
+    if(h) el.setAttribute('aria-labelledby', h.id);
+    if(!el.contains(document.activeElement)){ el.tabIndex=-1; el.style.outline='none'; el.focus(); }
+  }else if(!open && _dlgOpener.has(el)){
+    const o = _dlgOpener.get(el); _dlgOpener.delete(el);
+    if(o && o.isConnected && o!==document.body) o.focus();
+  }
+}
+document.addEventListener('DOMContentLoaded', ()=>{
+  const mo = new MutationObserver(ms=>ms.forEach(m=>syncDialog(m.target)));
+  document.querySelectorAll('.modal').forEach(el=>mo.observe(el,{attributes:true,attributeFilter:['style','class']}));
+});
+document.addEventListener('keydown', e=>{
+  const open=[...document.querySelectorAll('.modal,#printWhoModal')].filter(el=>getComputedStyle(el).display!=='none');
+  const top=open[open.length-1];
+  if(!top) return;
+  if(e.key==='Escape'){ e.preventDefault(); top.querySelector('.close,[data-cancel]')?.click(); }
+  else if(e.key==='Tab'){
+    const f=[...top.querySelectorAll('button,input,select,textarea,a[href],[tabindex="0"]')].filter(x=>!x.disabled && x.offsetParent);
+    if(!f.length) return;
+    const a=document.activeElement, first=f[0], last=f[f.length-1];
+    if(e.shiftKey ? (a===first||a===top) : a===last){ e.preventDefault(); (e.shiftKey?last:first).focus(); }
+  }
+});
 
 async function deleteTask(taskId){
   if(!isAdmin) return alert('Only administrators can delete tasks.');
@@ -2139,7 +2184,7 @@ async function deleteTask(taskId){
       resource:{ values:[['','','','','','','','','','','','','','','']] }
     });
     const list=document.getElementById('todoList'); const msg=document.createElement('div');
-    msg.className='success'; msg.textContent='✅ Task deleted successfully!'; list.insertBefore(msg,list.firstChild);
+    msg.className='success'; msg.textContent='Task deleted.'; list.insertBefore(msg,list.firstChild);
     setTimeout(()=>msg.remove(),2000); loadTasks();
   }catch(err){ alert('Error deleting task: '+(err?.result?.error?.message||err?.message||JSON.stringify(err))); }
 }
@@ -2177,13 +2222,13 @@ document.addEventListener('DOMContentLoaded', ()=>{
 function addEmailTag(){
   const input=document.getElementById('notificationEmails'); const email=input.value.trim();
   if(email && validateEmail(email) && !notificationEmails.includes(email)){ notificationEmails.push(email); renderEmailTags(); input.value=''; }
-  else if(notificationEmails.includes(email)){ alert('This email is already added!'); }
-  else if(email){ alert('Please enter a valid email address!'); }
+  else if(notificationEmails.includes(email)){ alert('This email is already added.'); }
+  else if(email){ alert('Please enter a valid email address.'); }
 }
 function validateEmail(e){ return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); }
 function renderEmailTags(){
   const c=document.getElementById('emailTags');
-  c.innerHTML = notificationEmails.map((e,i)=>`<div class="email-tag">${e}<span class="remove" onclick="removeEmailTag(${i})">×</span></div>`).join('');
+  c.innerHTML = notificationEmails.map((e,i)=>`<div class="email-tag">${e}<button type="button" class="remove" onclick="removeEmailTag(${i})" aria-label="Remove ${e}">×</button></div>`).join('');
 }
 function removeEmailTag(i){ notificationEmails.splice(i,1); renderEmailTags(); }
 
@@ -2196,7 +2241,7 @@ function handleFileSelect(ev){
 function renderFileList(){
   const c=document.getElementById('fileList');
   c.innerHTML = uploadedFiles.map((f,i)=>`
-    <div class="file-item"><span class="file-item-name">📎 ${f.name}</span><span class="file-item-remove" onclick="removeFile(${i})">×</span></div>
+    <div class="file-item"><span class="file-item-name">${f.name}</span><button type="button" class="file-item-remove" onclick="removeFile(${i})" aria-label="Remove ${f.name}">×</button></div>
   `).join('');
 }
 function removeFile(i){ uploadedFiles.splice(i,1); renderFileList(); }
@@ -2220,7 +2265,7 @@ function toggleDarkMode(){
   const isDark=document.body.classList.contains('dark-mode');
   localStorage.setItem('darkMode',isDark);
   const btn=document.querySelector('.dark-mode-toggle');
-  if(btn) btn.textContent = isDark ? '☀️' : '🌙';
+  if(btn) btn.textContent = isDark ? 'Light' : 'Dark';
 }
 // Default to dark mode; only go light if user explicitly chose it
 (function(){
@@ -2228,11 +2273,11 @@ function toggleDarkMode(){
   const btn=document.querySelector('.dark-mode-toggle');
   if(saved==='false'){
     // user chose light
-    if(btn) btn.textContent='🌙';
+    if(btn) btn.textContent='Dark';
   } else {
     // dark by default
     document.body.classList.add('dark-mode');
-    if(btn) btn.textContent='☀️';
+    if(btn) btn.textContent='Light';
     if(saved===null) localStorage.setItem('darkMode','true');
   }
 })();
@@ -2241,12 +2286,12 @@ function toggleDarkMode(){
 // UI toggles
 function toggleFilters(){
   const el=document.getElementById('filterSection'); const icon=document.getElementById('filterToggleIcon');
-  if(el.classList.contains('collapsed')){ el.classList.remove('collapsed'); icon.textContent='🔽'; localStorage.setItem('filtersVisible','true'); }
-  else{ el.classList.add('collapsed'); icon.textContent='▶️'; localStorage.setItem('filtersVisible','false'); }
+  if(el.classList.contains('collapsed')){ el.classList.remove('collapsed'); icon.textContent='▾'; localStorage.setItem('filtersVisible','true'); }
+  else{ el.classList.add('collapsed'); icon.textContent='▸'; localStorage.setItem('filtersVisible','false'); }
 }
 function loadToggleStates(){
   const fv=localStorage.getItem('filtersVisible');
-  if(fv==='false'){ document.getElementById('filterSection').classList.add('collapsed'); document.getElementById('filterToggleIcon').textContent='▶️'; }
+  if(fv==='false'){ document.getElementById('filterSection').classList.add('collapsed'); document.getElementById('filterToggleIcon').textContent='▸'; }
 }
 
 // =============================================
@@ -2273,14 +2318,14 @@ function showPrintWhoDialog(){
   const printerName = currentUser?.name || '';
   modal.innerHTML=`
     <div style="background:var(--surface);border-radius:16px;padding:28px;min-width:320px;max-width:440px;width:90%;box-shadow:0 8px 40px rgba(0,0,0,.5)">
-      <h3 style="margin:0 0 20px;font-size:1.2rem">🖨️ Print Tasks</h3>
+      <h3 style="margin:0 0 20px;font-size:1.2rem">Print tasks</h3>
       <div style="margin-bottom:14px">
         <label style="font-size:.85rem;color:var(--text-dim);display:block;margin-bottom:5px">Who is printing?</label>
-        <input id="printWhoName" type="text" value="${printerName}" placeholder="Your name" style="width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:1rem;box-sizing:border-box"/>
+        <input id="printWhoName" aria-label="Who is printing?" type="text" value="${printerName}" placeholder="Your name" style="width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:1rem;box-sizing:border-box"/>
       </div>
       <div style="margin-bottom:14px">
         <label style="font-size:.85rem;color:var(--text-dim);display:block;margin-bottom:5px">Print tasks assigned to:</label>
-        <select id="printWhoFilter" style="width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:1rem">
+        <select id="printWhoFilter" aria-label="Print tasks assigned to" style="width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:1rem">
           <option value="all">Everyone (all tasks)</option>
           <option value="printer" selected>Me (printer's name)</option>
           ${assigneeOptions}
@@ -2294,11 +2339,12 @@ function showPrintWhoDialog(){
         </label>
       </div>
       <div style="display:flex;gap:10px;justify-content:flex-end">
-        <button onclick="document.getElementById('printWhoModal').remove()" style="padding:9px 18px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer">Cancel</button>
-        <button onclick="confirmPrintWho()" style="padding:9px 18px;border-radius:8px;border:none;background:var(--accent);color:#fff;cursor:pointer;font-weight:600">Continue →</button>
+        <button data-cancel onclick="document.getElementById('printWhoModal').remove()" style="padding:9px 18px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer">Cancel</button>
+        <button onclick="confirmPrintWho()" style="padding:9px 18px;border-radius:8px;border:none;background:var(--accent);color:#fff;cursor:pointer;font-weight:600">Choose printer</button>
       </div>
     </div>`;
   document.body.appendChild(modal);
+  syncDialog(modal);
   document.getElementById('printWhoName').focus();
 }
 
@@ -2354,6 +2400,7 @@ function closePrinterSettings(){
   document.getElementById('printerModal').style.display='none';
 }
 function selectPrintMethod(method){
+  document.querySelector(`input[name="printMethod"][value="${method}"]`).checked = true;
   document.getElementById('printOptRegular').classList.toggle('active', method==='browser');
   document.getElementById('printOptTap').classList.toggle('active', method==='bridge');
   document.getElementById('panelBrowser').style.display = method==='browser' ? '' : 'none';
@@ -2644,7 +2691,7 @@ async function printSingleTask(taskId){
 async function printViaBridge(data, settings){
   const statusEl = document.getElementById('bridgeStatus');
   const list=document.getElementById('todoList');
-  const msg=document.createElement('div'); msg.className='success'; msg.textContent='📡 Sending to printer...';
+  const msg=document.createElement('div'); msg.className='success'; msg.textContent='Sending to printer...';
   list.insertBefore(msg,list.firstChild);
 
   const payload={
@@ -2663,15 +2710,15 @@ async function printViaBridge(data, settings){
       targetAddressSpace: bridgeAddressSpace(settings.bridgeUrl)
     });
     if(res.ok){
-      msg.textContent='✅ Sent to receipt printer!';
+      msg.textContent='Sent to receipt printer.';
     } else {
       let detail = `HTTP ${res.status}`;
       try{ const j = await res.json(); if(j && j.error) detail = j.error; }catch(e){}
-      msg.textContent=`⚠️ Printer: ${detail}`;
+      msg.textContent=`Printer: ${detail}`;
       msg.style.background='#ffebee'; msg.style.color='#c62828';
     }
   }catch(err){
-    msg.textContent=`❌ Could not reach printer bridge: ${err.message}`;
+    msg.textContent=`Could not reach printer bridge: ${err.message}`;
     msg.style.background='#ffebee'; msg.style.color='#c62828';
   }
   setTimeout(()=>msg.remove(), 4000);
@@ -2689,12 +2736,12 @@ async function testBridgeConnection(){
   try{
     const res=await fetch(url,{method:'POST',headers,body:JSON.stringify({text:'TEST\nConnection OK\n\n',printer:'',title:'test'})});
     if(res.ok){
-      statusEl.className='printer-status ok'; statusEl.textContent='✅ Connected! Test print sent.';
+      statusEl.className='printer-status ok'; statusEl.textContent='Connected. Test print sent.';
     } else {
-      statusEl.className='printer-status err'; statusEl.textContent=`HTTP ${res.status} — bridge reachable but returned an error.`;
+      statusEl.className='printer-status err'; statusEl.textContent=`HTTP ${res.status}. The bridge answered but returned an error.`;
     }
   }catch(e){
-    statusEl.className='printer-status err'; statusEl.textContent=`❌ ${e.message}`;
+    statusEl.className='printer-status err'; statusEl.textContent=`${e.message}`;
   }
 }
 
@@ -2708,7 +2755,7 @@ function toggleBulkMode(){
   bulkMode = !bulkMode;
   document.body.classList.toggle('bulk-mode', bulkMode);
   document.getElementById('bulkBar').classList.toggle('active', bulkMode);
-  document.getElementById('bulkModeBtn').textContent = bulkMode ? '✕ Done' : '☑️ Select';
+  document.getElementById('bulkModeBtn').textContent = bulkMode ? 'Done' : 'Select';
   if(!bulkMode){
     // clear all selections
     document.querySelectorAll('.task-select-cb').forEach(cb=>{ cb.checked=false; });
@@ -2775,7 +2822,7 @@ async function bulkDeleteSelected(){
 
   bulkBtn.disabled=false;
   document.querySelector('#bulkBar .btn-danger').disabled=false;
-  document.querySelector('#bulkBar .btn-danger').textContent='🗑️ Delete Selected';
+  document.querySelector('#bulkBar .btn-danger').textContent='Delete Selected';
 
   toggleBulkMode(); // exit bulk mode
   loadTasks();
@@ -2784,10 +2831,10 @@ async function bulkDeleteSelected(){
   const msg=document.createElement('div');
   if(errors.length===0){
     msg.className='success';
-    msg.textContent=`✅ ${selected.length} task${selected.length>1?'s':''} deleted.`;
+    msg.textContent=`${selected.length} task${selected.length>1?'s':''} deleted.`;
   } else {
     msg.className='error';
-    msg.textContent=`⚠️ ${selected.length-errors.length} deleted, ${errors.length} failed.`;
+    msg.textContent=`${selected.length-errors.length} deleted, ${errors.length} failed.`;
   }
   list.insertBefore(msg,list.firstChild);
   setTimeout(()=>msg.remove(),3000);
@@ -2863,7 +2910,7 @@ function showPendingPrinterBanner(){
   const list=document.getElementById('todoList');
   if(!list) return;
   const msg=document.createElement('div'); msg.className='success';
-  msg.textContent='✅ Printer bridge configured via QR/NFC tap!';
+  msg.textContent='Printer bridge configured via QR/NFC tap.';
   list.insertBefore(msg,list.firstChild); setTimeout(()=>msg.remove(),4000);
   delete window._pendingPrinterConfig;
 }
@@ -2894,8 +2941,8 @@ function showQrCode(){
     noNfc.className='printer-status info';
     const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent);
     noNfc.textContent= isIOS
-      ? 'ℹ️ NFC tag writing is not supported on iOS. Use the QR code — it works on all devices.'
-      : 'ℹ️ NFC tag writing requires Chrome on Android. The QR code works on all devices.';
+      ? 'NFC tag writing is not supported on iOS. Use the QR code, which works on all devices.'
+      : 'NFC tag writing requires Chrome on Android. The QR code works on all devices.';
   }
 
   // Draw QR on canvas using qrcodejs
@@ -2981,7 +3028,7 @@ async function writeNfcTag(){
   const url = document.getElementById('qrUrlDisplay').textContent;
   if(!url){ alert('No URL to write.'); return; }
   const statusEl = document.getElementById('nfcWriteStatus');
-  statusEl.className='printer-status info'; statusEl.textContent='📳 Hold an NFC tag near the back of your phone…';
+  statusEl.className='printer-status info'; statusEl.textContent='Hold an NFC tag near the back of your phone…';
   document.getElementById('nfcWriteBtn').disabled=true;
 
   try{
@@ -2991,10 +3038,10 @@ async function writeNfcTag(){
       { records:[{ recordType:'url', data: url }] },
       { signal: _nfcWriteController.signal }
     );
-    statusEl.className='printer-status ok'; statusEl.textContent='✅ NFC tag written! Tap the tag near the printer to connect.';
+    statusEl.className='printer-status ok'; statusEl.textContent='NFC tag written. Tap the tag near the printer to connect.';
   }catch(err){
     if(err.name==='AbortError'){ statusEl.className='printer-status'; statusEl.textContent=''; }
-    else{ statusEl.className='printer-status err'; statusEl.textContent='❌ '+err.message; }
+    else{ statusEl.className='printer-status err'; statusEl.textContent=''+err.message; }
   }
   document.getElementById('nfcWriteBtn').disabled=false;
   _nfcWriteController=null;
@@ -3010,9 +3057,9 @@ let _nfcReadController = null;
 function nfcUnsupportedMessage(){
   const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent);
   const isAndroid=/Android/.test(navigator.userAgent);
-  if(isIOS) return '❌ NFC is not supported on iOS. Use 📷 Scan QR instead.';
-  if(isAndroid) return '❌ NFC requires Chrome on Android. Open this page in Chrome, then try again.';
-  return '❌ Web NFC is only supported in Chrome on Android. Use 📷 Scan QR instead.';
+  if(isIOS) return 'NFC is not supported on iOS. Use Scan QR instead.';
+  if(isAndroid) return 'NFC requires Chrome on Android. Open this page in Chrome, then try again.';
+  return 'Web NFC is only supported in Chrome on Android. Use Scan QR instead.';
 }
 
 async function startNfcRead(){
@@ -3023,7 +3070,7 @@ async function startNfcRead(){
     return;
   }
   const statusEl=document.getElementById('nfcReadStatus');
-  statusEl.className='printer-status info'; statusEl.textContent='📳 Hold your device near the NFC tag…';
+  statusEl.className='printer-status info'; statusEl.textContent='Hold your device near the NFC tag…';
   try{
     const ndef = new NDEFReader();
     _nfcReadController = new AbortController();
@@ -3039,7 +3086,7 @@ async function startNfcRead(){
           const json = decodeURIComponent(text.split('#printer=')[1]||'');
           if(applyPrinterPayload(json)){
             statusEl.className='printer-status ok';
-            statusEl.textContent='✅ Printer configured! Settings saved.';
+            statusEl.textContent='Printer configured. Settings saved.';
             stopNfcRead();
             setTimeout(closeScanModal, 1500);
             return;
@@ -3051,21 +3098,21 @@ async function startNfcRead(){
           switchPrinterTab('bridge');
           savePrinterSettings();
           statusEl.className='printer-status ok';
-          statusEl.textContent='✅ Bridge URL set from NFC tag!';
+          statusEl.textContent='Bridge URL set from NFC tag.';
           stopNfcRead();
           setTimeout(closeScanModal, 1500);
           return;
         }
       }
       statusEl.className='printer-status err';
-      statusEl.textContent='⚠️ Tag read but no printer config found. Use the QR/NFC Code button to write a tag.';
+      statusEl.textContent='Tag read but no printer config found. Use the QR/NFC Code button to write a tag.';
     });
     ndef.addEventListener('readingerror', ()=>{
-      statusEl.className='printer-status err'; statusEl.textContent='❌ Could not read tag.';
+      statusEl.className='printer-status err'; statusEl.textContent='Could not read tag.';
     });
   }catch(err){
     if(err.name!=='AbortError'){
-      statusEl.className='printer-status err'; statusEl.textContent='❌ '+err.message;
+      statusEl.className='printer-status err'; statusEl.textContent=''+err.message;
     }
   }
 }
@@ -3082,10 +3129,10 @@ async function startQrScan(){
   const video   = document.getElementById('scanVideo');
   const canvas  = document.getElementById('scanCanvas');
   const statusEl= document.getElementById('qrScanStatus');
-  statusEl.className='printer-status info'; statusEl.textContent='📷 Starting camera…';
+  statusEl.className='printer-status info'; statusEl.textContent='Starting camera…';
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     statusEl.className='printer-status err';
-    statusEl.textContent='❌ Camera not available. Use a browser with camera support (Chrome, Safari, Firefox) over HTTPS.';
+    statusEl.textContent='Camera not available. Use a browser with camera support (Chrome, Safari, Firefox) over HTTPS.';
     return;
   }
   // Try rear camera first; fall back to any camera (desktop webcam, front cam)
@@ -3099,13 +3146,13 @@ async function startQrScan(){
     try{ stream=await navigator.mediaDevices.getUserMedia(c); break; }catch(e){ /* try next */ }
   }
   if(!stream){
-    statusEl.className='printer-status err'; statusEl.textContent='❌ Could not access camera. Grant camera permission and try again.';
+    statusEl.className='printer-status err'; statusEl.textContent='Could not access camera. Grant camera permission and try again.';
     return;
   }
   _scanStream=stream;
   video.srcObject=stream;
   try{ await video.play(); }catch(e){ /* autoplay policy — user tap will start it */ }
-  statusEl.className='printer-status info'; statusEl.textContent='📷 Point camera at the QR code…';
+  statusEl.className='printer-status info'; statusEl.textContent='Point camera at the QR code…';
   scanQrFrame(video, canvas, statusEl);
 }
 
@@ -3149,7 +3196,7 @@ function handleScannedQrText(text, statusEl){
     const json = decodeURIComponent(text.split('#printer=')[1]||'');
     if(applyPrinterPayload(json)){
       statusEl.className='printer-status ok';
-      statusEl.textContent='✅ Printer configured from QR code!';
+      statusEl.textContent='Printer configured from QR code.';
       setTimeout(closeScanModal, 1500);
       return;
     }
@@ -3159,12 +3206,12 @@ function handleScannedQrText(text, statusEl){
     switchPrinterTab('bridge');
     savePrinterSettings();
     statusEl.className='printer-status ok';
-    statusEl.textContent='✅ Bridge URL set from QR scan!';
+    statusEl.textContent='Bridge URL set from QR scan.';
     setTimeout(closeScanModal, 1500);
     return;
   }
   statusEl.className='printer-status err';
-  statusEl.textContent='⚠️ QR scanned but no printer config found in it.';
+  statusEl.textContent='QR scanned but no printer config found in it.';
   startQrScan(); // keep trying
 }
 
@@ -3188,13 +3235,13 @@ function openScanMode(mode){
   document.getElementById('qrScanStatus').textContent='';
 
   if(mode==='nfc'){
-    title.textContent='📳 Tap NFC Printer Tag';
+    title.textContent='Tap NFC Printer Tag';
     nfcPanel.style.display='block';
     qrPanel.style.display='none';
     modal.style.display='block';
     startNfcRead();
   } else {
-    title.textContent='📷 Scan Printer QR Code';
+    title.textContent='Scan Printer QR Code';
     nfcPanel.style.display='none';
     qrPanel.style.display='block';
     modal.style.display='block';
@@ -3446,7 +3493,7 @@ function closeUsersModal(){
   if(mc){ mc.style.maxWidth='680px'; mc.style.width=''; mc.style.margin='3% auto'; }
   if(tw){ tw.style.maxHeight='340px'; }
   const btn=document.getElementById('usersExpandBtn');
-  if(btn){ btn.textContent='⛶'; btn.title='Expand to full screen'; }
+  if(btn){ btn.textContent='Expand'; btn.title='Expand to full screen'; }
   usersModalExpanded=false;
 }
 let usersModalExpanded=false;
@@ -3461,14 +3508,14 @@ function toggleUsersExpand(){
     mc.style.width='98vw';
     mc.style.margin='1vh auto';
     tw.style.maxHeight='calc(100vh - 480px)';
-    btn.textContent='⮌';
+    btn.textContent='Collapse';
     btn.title='Collapse';
   } else {
     mc.style.maxWidth='680px';
     mc.style.width='';
     mc.style.margin='3% auto';
     tw.style.maxHeight='340px';
-    btn.textContent='⛶';
+    btn.textContent='Expand';
     btn.title='Expand to full screen';
   }
 }
@@ -3482,20 +3529,20 @@ function renderUsersTable(){
     if(el) el.textContent = usersSortKey===k ? (usersSortDir===1?' ▲':' ▼') : '';
   });
   if(!usersList.length){
-    tbody.innerHTML=`<tr><td colspan="7" style="padding:16px;text-align:center;color:var(--text-dim)">No users added yet.</td></tr>`;
+    tbody.innerHTML=`<tr><td colspan="7" style="padding:16px;text-align:center;color:var(--text-dim)">No users yet. Add one above, or import a list.</td></tr>`;
     return;
   }
-  const roleColors={admin:'#E07070',editor:'#6898C8',user:'#6AAC80',guest:'#9070C0'};
+  const roleColors={admin:'var(--bad-text)',editor:'var(--info-text)',user:'var(--ok-text)',guest:'var(--note-text)'};
   const safe = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   tbody.innerHTML = usersList.map((u,i)=>`
     <tr style="border-bottom:1px solid var(--border)">
       <td style="padding:8px 6px;text-align:center">${avatarDisplay(u.avatar||'🎭',32)}</td>
       <td style="padding:8px 8px">
-        <div style="font-weight:600">${safe(u.name||'—')}</div>
+        <div style="font-weight:600">${safe(u.name||'No name')}</div>
         <div style="font-size:.78rem;color:var(--text-dim);word-break:break-all">${safe(u.email)}</div>
       </td>
       <td style="padding:8px 8px">
-        <select onchange="changeUserRole(${i},this.value)" style="padding:4px 7px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:${roleColors[u.role]||'var(--text)'};font-size:.82rem;font-weight:600"
+        <select aria-label="Role for ${safe(u.email)}" onchange="changeUserRole(${i},this.value)" style="padding:4px 7px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:${roleColors[u.role]||'var(--text)'};font-size:.82rem;font-weight:600"
           ${u.email===currentUser?.email?.toLowerCase() ? 'disabled title="Cannot change your own role"':''}>
           <option value="admin"  ${u.role==='admin'  ?'selected':''}>Admin</option>
           <option value="editor" ${u.role==='editor' ?'selected':''}>Editor</option>
@@ -3503,24 +3550,24 @@ function renderUsersTable(){
           <option value="guest"  ${u.role==='guest'  ?'selected':''}>Guest</option>
         </select>
       </td>
-      <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem">${u.role!=='admin' ? safe(u.schoolYear||'—') : '<span style="opacity:.4">—</span>'}</td>
-      <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem">${safe(u.lastName||'—')}</td>
-      <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem;text-align:center">${u.classYear ? `<span style="font-weight:600;font-size:.8rem;padding:2px 6px;border-radius:4px;background:var(--surface-inset)">${safe(u.classYear.toUpperCase())}</span>` : '<span style="opacity:.4">—</span>'}</td>
+      <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem">${u.role!=='admin' ? safe(u.schoolYear||'') : ''}</td>
+      <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem">${safe(u.lastName||'')}</td>
+      <td style="padding:8px 8px;color:var(--text-dim);font-size:.85rem;text-align:center">${u.classYear ? `<span style="font-weight:600;font-size:.8rem;padding:2px 6px;border-radius:4px;background:var(--surface-inset)">${safe(u.classYear.toUpperCase())}</span>` : ''}</td>
       <td style="padding:8px 6px;white-space:nowrap">
-        <button onclick="reshareUser(${i})" style="padding:3px 8px;border-radius:5px;border:none;background:rgba(106,172,128,.18);color:#6AAC80;cursor:pointer;font-size:.8rem;margin-right:4px" title="Share the Google Sheet with this user">🔗</button>
-        <button onclick="editUser(${i})" id="edit-btn-${i}" style="padding:3px 8px;border-radius:5px;border:none;background:rgba(100,152,200,.18);color:#6898C8;cursor:pointer;font-size:.8rem;margin-right:4px" title="Edit user">✏️</button>
+        <button onclick="reshareUser(${i})" style="padding:3px 8px;border-radius:5px;border:none;background:rgba(106,172,128,.18);color:var(--ok-text);cursor:pointer;font-size:.8rem;margin-right:4px" title="Share the Google Sheet with this user">Share</button>
+        <button onclick="editUser(${i})" id="edit-btn-${i}" style="padding:3px 8px;border-radius:5px;border:none;background:rgba(100,152,200,.18);color:var(--info-text);cursor:pointer;font-size:.8rem;margin-right:4px" title="Edit user">Edit</button>
         ${u.email===currentUser?.email?.toLowerCase() ? '' :
-          `<button onclick="removeUser(${i})" style="padding:3px 9px;border-radius:5px;border:none;background:rgba(201,64,64,.2);color:#E07070;cursor:pointer;font-size:.8rem" title="Remove user">✕</button>`
+          `<button onclick="removeUser(${i})" style="padding:3px 9px;border-radius:5px;border:none;background:rgba(201,64,64,.2);color:var(--bad-text);cursor:pointer;font-size:.8rem" title="Remove user">Remove</button>`
         }
       </td>
     </tr>
     <tr id="edit-row-${i}" style="display:none;background:var(--surface-raised)">
       <td colspan="7" style="padding:10px 14px;border-bottom:2px solid var(--amber)">
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
-          <input id="edit-name-${i}" type="text" value="${safe(u.name)}" placeholder="Display name" onkeydown="if(event.key==='Enter')saveUserEdit(${i})" style="width:140px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.88rem"/>
-          <input id="edit-lastname-${i}" type="text" value="${safe(u.lastName)}" placeholder="Last name" onkeydown="if(event.key==='Enter')saveUserEdit(${i})" style="width:120px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.88rem"/>
-          <input id="edit-year-${i}" type="text" value="${safe(u.schoolYear)}" placeholder="Year (e.g. Jr)" onkeydown="if(event.key==='Enter')saveUserEdit(${i})" style="width:90px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.88rem"/>
-          <select id="edit-classyear-${i}" onkeydown="if(event.key==='Enter')saveUserEdit(${i})" style="width:100px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.88rem">
+          <input id="edit-name-${i}" aria-label="Display name" type="text" value="${safe(u.name)}" placeholder="Display name" onkeydown="if(event.key==='Enter')saveUserEdit(${i})" style="width:140px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.88rem"/>
+          <input id="edit-lastname-${i}" aria-label="Last name" type="text" value="${safe(u.lastName)}" placeholder="Last name" onkeydown="if(event.key==='Enter')saveUserEdit(${i})" style="width:120px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.88rem"/>
+          <input id="edit-year-${i}" aria-label="School year" type="text" value="${safe(u.schoolYear)}" placeholder="Year (e.g. Jr)" onkeydown="if(event.key==='Enter')saveUserEdit(${i})" style="width:90px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.88rem"/>
+          <select id="edit-classyear-${i}" aria-label="Class" onkeydown="if(event.key==='Enter')saveUserEdit(${i})" style="width:100px;padding:6px 9px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:.88rem">
             <option value="" ${!u.classYear?'selected':''}>Class</option>
             <option value="ADMIN" ${u.classYear==='ADMIN'?'selected':''}>ADMIN</option>
             <option value="FR" ${u.classYear==='FR'?'selected':''}>FR</option>
@@ -3528,7 +3575,7 @@ function renderUsersTable(){
             <option value="JR" ${u.classYear==='JR'?'selected':''}>JR</option>
             <option value="SR" ${u.classYear==='SR'?'selected':''}>SR</option>
           </select>
-          <button onclick="saveUserEdit(${i})" style="padding:5px 14px;border-radius:7px;border:none;background:#6AAC80;color:#fff;cursor:pointer;font-size:.88rem;font-weight:600">Save</button>
+          <button onclick="saveUserEdit(${i})" style="padding:5px 14px;border-radius:7px;border:none;background:var(--success);color:#fff;cursor:pointer;font-size:.88rem;font-weight:600">Save</button>
           <button onclick="cancelUserEdit(${i})" style="padding:5px 11px;border-radius:7px;border:none;background:var(--surface-inset);color:var(--text);border:1px solid var(--border);cursor:pointer;font-size:.88rem">Cancel</button>
         </div>
       </td>
@@ -3549,9 +3596,9 @@ async function addUser(){
   const schoolYear=yearEl?yearEl.value.trim():'';
   const lastName=lastNameEl?lastNameEl.value.trim():'';
   const classYear=classYearEl?classYearEl.value:'';
-  if(!email){ msgEl.style.color='#E07070'; msgEl.textContent='Please enter an email address.'; return; }
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ msgEl.style.color='#E07070'; msgEl.textContent='Please enter a valid email address.'; return; }
-  if(usersList.find(u=>u.email===email)){ msgEl.style.color='#E07070'; msgEl.textContent='This email is already in the list.'; return; }
+  if(!email){ msgEl.style.color='var(--bad-text)'; msgEl.textContent='Please enter an email address.'; return; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ msgEl.style.color='var(--bad-text)'; msgEl.textContent='Please enter a valid email address.'; return; }
+  if(usersList.find(u=>u.email===email)){ msgEl.style.color='var(--bad-text)'; msgEl.textContent='This email is already in the list.'; return; }
 
   const today=new Date().toISOString().split('T')[0];
   const addedBy=currentUser?.email||'admin';
@@ -3570,12 +3617,12 @@ async function addUser(){
     if(yearEl) yearEl.value='';
     if(lastNameEl) lastNameEl.value='';
     if(classYearEl) classYearEl.value='';
-    msgEl.style.color='#6AAC80'; msgEl.textContent=`✅ ${email} added as ${role}.`;
+    msgEl.style.color='var(--ok-text)'; msgEl.textContent=`${email} added as ${role}.`;
     renderUsersTable();
     await driveReady;
-    if(await shareSheetAndReport(email, role)) usersMsg(`✅ ${email} added as ${role} and the sheet is shared with them.`, '#6AAC80');
+    if(await shareSheetAndReport(email, role)) usersMsg(`${email} added as ${role} and the sheet is shared with them.`, 'var(--ok-text)');
   }catch(err){
-    msgEl.style.color='#E07070';
+    msgEl.style.color='var(--bad-text)';
     msgEl.textContent='Error: '+(err?.result?.error?.message||err?.message||JSON.stringify(err));
   }
 }
@@ -3694,7 +3741,7 @@ async function importUsers(){
       preview.textContent=`Sharing the sheet… ${shared+shareFailed+1} of ${fresh.length}`;
       try{ await shareSheetWith(u.email, u.role); shared++; }catch(e){ shareFailed++; console.warn('Share failed for', u.email, e); }
     }
-    if(shareFailed) usersMsg(`⚠️ The sheet could not be shared with ${shareFailed} imported user(s). Tap 🔗 next to their names to try again.`, '#E0A040');
+    if(shareFailed) usersMsg(`The sheet could not be shared with ${shareFailed} imported user(s). Tap Share next to their names to try again.`, 'var(--warn-text)');
     const skipped=pendingUserImport.length-added;
     pendingUserImport=[];
     document.getElementById('userImportText').value='';
@@ -3726,10 +3773,10 @@ async function removeUser(idx){
     }
     usersList.splice(idx,1);
     renderUsersTable();
-    document.getElementById('usersModalMsg').style.color='#6AAC80';
-    document.getElementById('usersModalMsg').textContent=`✅ ${u.email} removed.`;
+    document.getElementById('usersModalMsg').style.color='var(--ok-text)';
+    document.getElementById('usersModalMsg').textContent=`${u.email} removed.`;
   }catch(err){
-    document.getElementById('usersModalMsg').style.color='#E07070';
+    document.getElementById('usersModalMsg').style.color='var(--bad-text)';
     document.getElementById('usersModalMsg').textContent='Error: '+(err?.result?.error?.message||err?.message||JSON.stringify(err));
   }
 }
@@ -3750,10 +3797,10 @@ async function changeUserRole(idx, newRole){
       });
     }
     usersList[idx].role=newRole;
-    document.getElementById('usersModalMsg').style.color='#6AAC80';
-    document.getElementById('usersModalMsg').textContent=`✅ ${u.email} is now ${newRole}.`;
+    document.getElementById('usersModalMsg').style.color='var(--ok-text)';
+    document.getElementById('usersModalMsg').textContent=`${u.email} is now ${newRole}.`;
   }catch(err){
-    document.getElementById('usersModalMsg').style.color='#E07070';
+    document.getElementById('usersModalMsg').style.color='var(--bad-text)';
     document.getElementById('usersModalMsg').textContent='Error: '+(err?.result?.error?.message||err?.message||JSON.stringify(err));
   }
 }
@@ -3813,10 +3860,10 @@ async function saveUserEdit(idx){
     usersList[idx].classYear=classYear;
     sortUsersList();
     cancelUserEdit(idx);
-    msgEl.style.color='#6AAC80'; msgEl.textContent=`✅ ${u.email} updated.`;
+    msgEl.style.color='var(--ok-text)'; msgEl.textContent=`${u.email} updated.`;
     renderUsersTable();
   }catch(err){
-    msgEl.style.color='#E07070';
+    msgEl.style.color='var(--bad-text)';
     msgEl.textContent='Error: '+(err?.result?.error?.message||err?.message||JSON.stringify(err));
   }
 }
@@ -3907,10 +3954,10 @@ async function sendRegistrationEmail(email, name, status){
   const firstName = (name||'').split(' ')[0] || 'there';
   const isApproved = status === 'approved';
   const subject = isApproved
-    ? 'Theatre Task Board — Your account is approved!'
-    : 'Theatre Task Board — Registration update';
+    ? 'Theatre Task Board: your account is approved'
+    : 'Theatre Task Board: registration update';
   const body = isApproved
-    ? `Hi ${firstName},\n\nGreat news — your request to join the Theatre Task Board has been approved!\n\nYou can now sign in at:\nhttps://sparky-csc.github.io/tasks/\n\nJust click "Sign in with Google" using your Culver.edu account.\n\n-- Sparky --\nCulver-Stockton Theatre`
+    ? `Hi ${firstName},\n\nYour request to join the Theatre Task Board has been approved.\n\nYou can now sign in at:\nhttps://sparky-csc.github.io/tasks/\n\nClick "Sign in with Google" using your Culver.edu account.\n\n-- Sparky --\nCulver-Stockton Theatre`
     : `Hi ${firstName},\n\nThank you for your interest in the Theatre Task Board. Unfortunately your registration request was not approved at this time.\n\nIf you think this is a mistake, please contact Sparky (myork@culver.edu) directly.\n\n-- Sparky --\nCulver-Stockton Theatre`;
 
   if(NOTIFY_WEBHOOK_URL){
@@ -3942,10 +3989,10 @@ function broadcastRegistrationStatus(email, status){
   if('Notification' in window && Notification.permission==='granted'){
     try{
       const isApproved = status==='approved';
-      new Notification('🎭 Theatre Task Board', {
+      new Notification('Theatre Task Board', {
         body: isApproved
-          ? `✅ Your request has been approved! You can now sign in.`
-          : `❌ Your registration request was not approved.`,
+          ? `Your request has been approved. You can now sign in.`
+          : `Your registration request was not approved.`,
         icon: '/tasks/icon-192.png',
         tag: `reg-status-${email}`,
         requireInteraction: true
@@ -4017,7 +4064,7 @@ function renderPendingTable(){
   }
   _lastPendingCount = pendingRegistrations.length;
   if(!pendingRegistrations.length){
-    wrap.innerHTML='<p style="font-size:.85rem;color:var(--text-dim);padding:8px 0">No pending requests.</p>';
+    wrap.innerHTML='<p style="font-size:.85rem;color:var(--text-dim);padding:8px 0">No requests waiting.</p>';
     return;
   }
   const safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -4033,13 +4080,13 @@ function renderPendingTable(){
       <tr style="border-bottom:1px solid var(--border)">
         <td style="padding:6px 8px;word-break:break-all">${safe(r.email)}</td>
         <td style="padding:6px 8px">${safe(r.name)}${r.lastName&&!r.name.includes(r.lastName)?'<br><span style="font-size:.78rem;color:var(--text-dim)">'+safe(r.lastName)+'</span>':''}</td>
-        <td style="padding:6px 8px">${r.classYear?`<span style="font-weight:600;font-size:.8rem;padding:2px 6px;border-radius:4px;background:var(--surface-inset)">${safe(r.classYear)}</span>`:safe(r.schoolYear||'—')}</td>
-        <td style="padding:6px 8px;font-size:.78rem;color:var(--text-dim)">${safe((r.submittedAt||'').slice(0,10)||'—')}</td>
+        <td style="padding:6px 8px">${r.classYear?`<span style="font-weight:600;font-size:.8rem;padding:2px 6px;border-radius:4px;background:var(--surface-inset)">${safe(r.classYear)}</span>`:safe(r.schoolYear||'')}</td>
+        <td style="padding:6px 8px;font-size:.78rem;color:var(--text-dim)">${safe((r.submittedAt||'').slice(0,10)||'')}</td>
         <td style="padding:6px 8px;white-space:nowrap">
           <button onclick="approvePending(${r._row},'${safe(r.email)}','${safe(r.name)}','${safe(r.schoolYear)}','${safe(r.lastName)}','${safe(r.classYear)}')"
-            style="padding:3px 10px;border-radius:5px;border:none;background:rgba(106,172,128,.25);color:#6AAC80;cursor:pointer;font-size:.8rem;margin-right:4px">✅ Approve</button>
+            style="padding:3px 10px;border-radius:5px;border:none;background:rgba(106,172,128,.25);color:var(--ok-text);cursor:pointer;font-size:.8rem;margin-right:4px">Approve</button>
           <button onclick="denyPending(${r._row},'${safe(r.email)}')"
-            style="padding:3px 10px;border-radius:5px;border:none;background:rgba(201,64,64,.2);color:#E07070;cursor:pointer;font-size:.8rem">✕ Deny</button>
+            style="padding:3px 10px;border-radius:5px;border:none;background:rgba(201,64,64,.2);color:var(--bad-text);cursor:pointer;font-size:.8rem">Deny</button>
         </td>
       </tr>`).join('')}
     </tbody></table>`;
@@ -4097,14 +4144,14 @@ async function startJoinFlow(info){
   if(!first.value) first.value = info.given_name || (info.name||'').split(' ')[0] || '';
   if(!last.value)  last.value  = info.family_name || '';
   if(!email.endsWith('@culver.edu')){
-    showRegStatus('🔒','Use your Culver.edu account',
+    showRegStatus('','Use your Culver.edu account',
       `You're signed in as ${email}. Requests need a @culver.edu Google account, so sign in again with that one.`, 'switch');
     return;
   }
   const status = await lookupMyRequest(email);
-  if(status==='pending'){ showRegStatus('⏳','Still Pending','Your request is in the queue. This page will update by itself once an admin approves it.'); startJoinPolling(email); }
-  else if(status==='approved'){ showRegStatus('✅','You\'re Approved!','Your account is ready.', 'open'); }
-  else if(status==='denied'){ showRegStatus('❌','Request Denied','Your request was not approved. Contact an admin if you think this was a mistake.', 'resubmit'); }
+  if(status==='pending'){ showRegStatus('','Still pending','Your request is in the queue. This page will update by itself once an admin approves it.'); startJoinPolling(email); }
+  else if(status==='approved'){ showRegStatus('','You\'re approved','Your account is ready.', 'open'); }
+  else if(status==='denied'){ showRegStatus('','Request denied','Your request was not approved. Contact an admin if you think this was a mistake.', 'resubmit'); }
   else regStep(1);
 }
 async function lookupMyRequest(email){
@@ -4124,7 +4171,7 @@ function showRegStatus(icon, title, msg, action){
   const btn=document.getElementById('regStatusBtn');
   if(!btn) return;
   btn.style.display = action ? '' : 'none';
-  if(action==='open'){ btn.textContent='Open the Task Board →'; btn.onclick=()=>{ location.href=location.pathname; }; }
+  if(action==='open'){ btn.textContent='Open the task board'; btn.onclick=()=>{ location.href=location.pathname; }; }
   else if(action==='switch'){ btn.textContent='Use a different account'; btn.onclick=()=>{ hideJoinFlow(); handleSignInDifferentAccount(); }; }
   else if(action==='resubmit'){ btn.textContent='Send a new request'; btn.onclick=()=>regStep(1); }
 }
@@ -4132,8 +4179,8 @@ function startJoinPolling(email){
   clearInterval(joinPollTimer);
   joinPollTimer=setInterval(async ()=>{
     const st=await lookupMyRequest(email);
-    if(st==='approved'){ clearInterval(joinPollTimer); showRegStatus('✅','You\'re Approved!','Your account is ready.', 'open'); }
-    else if(st==='denied'){ clearInterval(joinPollTimer); showRegStatus('❌','Request Denied','Your request was not approved. Contact an admin if you think this was a mistake.', 'resubmit'); }
+    if(st==='approved'){ clearInterval(joinPollTimer); showRegStatus('','You\'re approved','Your account is ready.', 'open'); }
+    else if(st==='denied'){ clearInterval(joinPollTimer); showRegStatus('','Request denied','Your request was not approved. Contact an admin if you think this was a mistake.', 'resubmit'); }
   }, 30000);
 }
 function joinSignOut(){ hideJoinFlow(); signOut(); }
@@ -4155,14 +4202,14 @@ async function checkRegStatus(){
   document.getElementById('regStep1').style.display='none';
   document.getElementById('regStep2').style.display='none';
   step3.style.display='';
-  icon.textContent='⏳'; title.textContent='Checking…'; msg.textContent='';
+  icon.textContent=''; title.textContent='Checking…'; msg.textContent='';
   try{
     let waited=0;
     while((!gapi?.client?.sheets) && waited<8000){
       await new Promise(r=>setTimeout(r,400)); waited+=400;
     }
     if(!gapi?.client?.sheets){
-      icon.textContent='⚠️'; title.textContent='Not ready';
+      icon.textContent=''; title.textContent='Not ready';
       msg.textContent='Still loading. Please wait a moment and try again.'; return;
     }
     const pendResp = await gapi.client.sheets.spreadsheets.values.get({
@@ -4172,23 +4219,23 @@ async function checkRegStatus(){
     const myRows = rows.filter(r=>(r[0]||'').toLowerCase().trim()===email);
     const myRow = myRows[myRows.length-1];
     if(!myRow){
-      icon.textContent='❓'; title.textContent='Not Found';
+      icon.textContent=''; title.textContent='Not found';
       msg.textContent='We couldn\'t find a request for that email. Double-check the address or submit a new request.';
       return;
     }
     const status = (myRow[4]||'pending').toLowerCase();
     if(status==='approved'){
-      showRegStatus('✅','You\'re Approved!','Your account is ready.', 'open'); return;
+      showRegStatus('','You\'re approved','Your account is ready.', 'open'); return;
     }
     if(status==='denied' || status==='rejected'){
-      icon.textContent='❌'; title.textContent='Request Denied';
+      icon.textContent=''; title.textContent='Request denied';
       msg.textContent='Your request was not approved. Contact an admin if you think this was a mistake.';
     } else {
-      icon.textContent='⏳'; title.textContent='Still Pending';
-      msg.textContent='Your request is in the queue. An admin will review it soon — check back later.';
+      icon.textContent=''; title.textContent='Still pending';
+      msg.textContent='Your request is in the queue. An admin will review it soon. Check back later.';
     }
   }catch(err){
-    icon.textContent='⚠️'; title.textContent='Error';
+    icon.textContent=''; title.textContent='Error';
     msg.textContent='Could not check status: '+(err?.result?.error?.message||err?.message||'unknown error');
   }
 }
@@ -4207,7 +4254,7 @@ async function handleRegisterSubmit(){
   const classYear=classYearEl?.value||'';
   const schoolYear=yearEl?.value||'';
 
-  msgEl.style.color='#E07070';
+  msgEl.style.color='var(--bad-text)';
   if(!email){ msgEl.textContent='Email is required.'; return; }
   if(!email.endsWith('@culver.edu')){ msgEl.textContent='Must be a @culver.edu email address.'; return; }
   if(!firstName){ msgEl.textContent='First name is required.'; return; }
@@ -4223,7 +4270,7 @@ async function handleRegisterSubmit(){
       if(waited % 2000 === 0) msgEl.textContent='Submitting… ('+(waited/1000)+'s)';
     }
     if(!gapi?.client?.sheets){
-      msgEl.style.color='#E07070';
+      msgEl.style.color='var(--bad-text)';
       msgEl.textContent='Could not connect to Google. Check your internet connection and try again.';
       btn.disabled=false; return;
     }
@@ -4234,7 +4281,7 @@ async function handleRegisterSubmit(){
     regStep(2);
     startJoinPolling(email);
   }catch(err){
-    msgEl.style.color='#E07070';
+    msgEl.style.color='var(--bad-text)';
     msgEl.textContent='Error: '+(err?.result?.error?.message||err?.message||'unknown error');
     btn.disabled=false;
   }
@@ -4307,7 +4354,7 @@ async function handleAvatarImageUpload(input){
   const maxBytes = 150*1024; // 150 KB limit for Sheets cell
   if(file.size > maxBytes){
     const msgEl = document.getElementById('avatarUploadMsg');
-    if(msgEl){ msgEl.style.color='#E07070'; msgEl.textContent='Image too large — please use a file under 150 KB.'; }
+    if(msgEl){ msgEl.style.color='var(--bad-text)'; msgEl.textContent='Image too large. Use a file under 150 KB.'; }
     input.value='';
     return;
   }
@@ -4320,7 +4367,7 @@ async function handleAvatarImageUpload(input){
       await selectAvatar(dataUrl);
       if(msgEl) msgEl.textContent='';
     }catch(err){
-      if(msgEl){ msgEl.style.color='#E07070'; msgEl.textContent='Upload failed — try a smaller image.'; }
+      if(msgEl){ msgEl.style.color='var(--bad-text)'; msgEl.textContent='Upload failed. Try a smaller image.'; }
     }
   };
   reader.readAsDataURL(file);
@@ -4354,7 +4401,7 @@ async function requestNotificationPermission(){
 function sendPendingNotification(count){
   if(!('Notification' in window) || Notification.permission!=='granted') return;
   try{
-    new Notification('🎭 Theatre Task Board', {
+    new Notification('Theatre Task Board', {
       body: `${count} registration request${count>1?'s':''} waiting for approval.`,
       icon: '/tasks/icon-192.png',
       tag: 'pending-approval',
@@ -4403,12 +4450,12 @@ if('serviceWorker' in navigator){
           document.getElementById('regStep2').style.display='none';
           document.getElementById('regStep3').style.display='';
           if(status==='approved'){
-            icon.textContent='✅';
-            title.textContent='You\'re Approved!';
-            showRegStatus('✅','You\'re Approved!','Your account is ready.', 'open');
+            icon.textContent='';
+            title.textContent='You\'re approved';
+            showRegStatus('','You\'re approved','Your account is ready.', 'open');
           } else {
-            icon.textContent='❌';
-            title.textContent='Request Denied';
+            icon.textContent='';
+            title.textContent='Request denied';
             msg.textContent='Your request was not approved. Contact an admin if you think this was a mistake.';
           }
         }
@@ -4465,20 +4512,20 @@ window.addEventListener('appinstalled', () => {
   <div id="usersModal" class="modal" style="display:none">
     <div id="usersModalContent" class="modal-content" style="max-width:680px">
       <div class="modal-header">
-        <h3>👥 Manage Users</h3>
+        <h3>Manage users</h3>
         <div style="display:flex;align-items:center;gap:10px">
-          <button id="usersExpandBtn" onclick="toggleUsersExpand()" title="Expand to full screen" style="background:none;border:none;color:var(--offwhite);font-size:1.1rem;cursor:pointer;padding:2px 4px;line-height:1" aria-label="Expand">⛶</button>
-          <span class="close" onclick="closeUsersModal()">&times;</span>
+          <button id="usersExpandBtn" onclick="toggleUsersExpand()" title="Expand to full screen" style="background:none;border:none;color:var(--offwhite);font-size:.85rem;cursor:pointer;padding:2px 4px;line-height:1">Expand</button>
+          <button type="button" class="close" onclick="closeUsersModal()" aria-label="Close">&times;</button>
         </div>
       </div>
 
       <!-- Pending Requests section (admin only) -->
       <div style="margin-bottom:16px;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-inset)">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-          <strong style="font-size:.9rem">🕐 Pending Registration Requests
-            <span id="pendingBadge" style="display:inline-block;min-width:18px;padding:1px 5px;border-radius:9px;background:#E07070;color:#fff;font-size:.75rem;margin-left:5px;vertical-align:middle"></span>
+          <strong style="font-size:.9rem">Requests to join
+            <span id="pendingBadge" style="display:inline-block;min-width:18px;padding:1px 5px;border-radius:9px;background:var(--danger);color:#fff;font-size:.75rem;margin-left:5px;vertical-align:middle"></span>
           </strong>
-          <button onclick="showRegistrationQr()" style="padding:5px 11px;border-radius:7px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.82rem;cursor:pointer">📱 Show QR</button>
+          <button onclick="showRegistrationQr()" style="padding:5px 11px;border-radius:7px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.82rem;cursor:pointer">Show QR</button>
         </div>
         <div id="regQrWrap" style="display:none;text-align:center;margin-bottom:10px"></div>
         <div id="pendingRequestsWrap"><p style="font-size:.85rem;color:var(--text-dim);margin:0">Loading…</p></div>
@@ -4487,17 +4534,17 @@ window.addEventListener('appinstalled', () => {
       <!-- Add user manually -->
       <div style="margin-bottom:16px">
         <p style="font-size:.88rem;color:var(--text-dim);margin:0 0 10px">
-          <strong>Admin</strong> — full control &nbsp;|&nbsp;
-          <strong>Editor</strong> — create &amp; edit tasks &nbsp;|&nbsp;
-          <strong>User</strong> — view &amp; complete tasks &nbsp;|&nbsp;
-          <strong>Guest</strong> — view only
+          <strong>Admin</strong>: full control &nbsp;|&nbsp;
+          <strong>Editor</strong>: create &amp; edit tasks &nbsp;|&nbsp;
+          <strong>User</strong>: view &amp; complete tasks &nbsp;|&nbsp;
+          <strong>Guest</strong>: view only
         </p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <input id="newUserEmail" type="email" placeholder="user@example.com" style="flex:1;min-width:160px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
-          <input id="newUserName" type="text" placeholder="Display name" style="flex:1;min-width:120px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
-          <input id="newUserYear" type="text" placeholder="Year (e.g. Jr)" style="width:90px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
-          <input id="newUserLastName" type="text" placeholder="Last name" style="width:110px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
-          <select id="newUserClassYear" style="width:90px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem">
+          <input id="newUserEmail" aria-label="Email" type="email" placeholder="user@example.com" style="flex:1;min-width:160px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
+          <input id="newUserName" aria-label="Display name" type="text" placeholder="Display name" style="flex:1;min-width:120px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
+          <input id="newUserYear" aria-label="School year" type="text" placeholder="Year (e.g. Jr)" style="width:90px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
+          <input id="newUserLastName" aria-label="Last name" type="text" placeholder="Last name" style="width:110px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem"/>
+          <select id="newUserClassYear" aria-label="Class" style="width:90px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem">
             <option value="">Class</option>
             <option value="ADMIN">ADMIN</option>
             <option value="FR">FR</option>
@@ -4505,19 +4552,19 @@ window.addEventListener('appinstalled', () => {
             <option value="JR">JR</option>
             <option value="SR">SR</option>
           </select>
-          <select id="newUserRole" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem">
+          <select id="newUserRole" aria-label="Role" style="padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.93rem">
             <option value="user" selected>User</option>
             <option value="editor">Editor</option>
             <option value="admin">Admin</option>
             <option value="guest">Guest</option>
           </select>
-          <button class="btn btn-success" onclick="addUser()" style="padding:8px 16px">➕ Add</button>
+          <button class="btn btn-success" onclick="addUser()" style="padding:8px 16px">Add</button>
         </div>
         <div style="margin-top:16px;padding:12px;border:1px solid var(--border);border-radius:8px">
           <strong>Import a user list</strong>
           <p style="font-size:.82rem;color:var(--text-dim);margin:5px 0 10px">Upload .txt, .csv, or .tsv, or paste emails below. CSV/TSV columns: Email, Name, Role. Existing users are skipped.</p>
-          <input id="userImportFile" type="file" accept=".txt,.csv,.tsv,text/plain,text/csv,text/tab-separated-values" onchange="loadUserImportFile()" style="max-width:100%;margin-bottom:9px"/>
-          <textarea id="userImportText" rows="4" placeholder="Email,Name,Role&#10;alex@culver.edu,Alex Rivera,user&#10;sam@culver.edu,Sam Lee,editor" oninput="previewUserImport()" style="display:block;width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;background:var(--surface-inset);color:var(--text);font:inherit"></textarea>
+          <input id="userImportFile" aria-label="User list file" type="file" accept=".txt,.csv,.tsv,text/plain,text/csv,text/tab-separated-values" onchange="loadUserImportFile()" style="max-width:100%;margin-bottom:9px"/>
+          <textarea id="userImportText" aria-label="User list to import" rows="4" placeholder="Email,Name,Role&#10;alex@culver.edu,Alex Rivera,user&#10;sam@culver.edu,Sam Lee,editor" oninput="previewUserImport()" style="display:block;width:100%;padding:9px;border:1px solid var(--border);border-radius:6px;background:var(--surface-inset);color:var(--text);font:inherit"></textarea>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:9px">
             <label for="importDefaultRole">Default role:</label>
             <select id="importDefaultRole" onchange="previewUserImport()" style="padding:7px;background:var(--surface-inset);color:var(--text);border:1px solid var(--border);border-radius:6px">
@@ -4530,16 +4577,16 @@ window.addEventListener('appinstalled', () => {
       </div>
 
       <!-- Users table -->
-      <div id="usersTableWrap" style="max-height:340px;overflow-y:auto;transition:max-height .2s">
+      <div id="usersTableWrap" style="max-height:340px;overflow-y:auto">
         <table style="width:100%;border-collapse:collapse;font-size:.88rem">
           <thead>
             <tr style="color:var(--text-dim);border-bottom:2px solid var(--border);position:sticky;top:0;background:var(--bg)">
               <th style="padding:7px 6px;font-weight:600;width:36px"></th>
-              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer" onclick="setUsersSort('name')">Name / Email<span id="usort-name"> ▲</span></th>
-              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer" onclick="setUsersSort('role')">Role<span id="usort-role"></span></th>
-              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer" onclick="setUsersSort('year')">Year<span id="usort-year"></span></th>
-              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer" onclick="setUsersSort('lastName')">Last Name<span id="usort-lastName"></span></th>
-              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer" onclick="setUsersSort('classYear')">Class<span id="usort-classYear"></span></th>
+              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer"><button type="button" class="bare" onclick="setUsersSort('name')">Name and email<span id="usort-name"> ▲</span></button></th>
+              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer"><button type="button" class="bare" onclick="setUsersSort('role')">Role<span id="usort-role"></span></button></th>
+              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer"><button type="button" class="bare" onclick="setUsersSort('year')">Year<span id="usort-year"></span></button></th>
+              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer"><button type="button" class="bare" onclick="setUsersSort('lastName')">Last name<span id="usort-lastName"></span></button></th>
+              <th style="text-align:left;padding:7px 8px;font-weight:600;cursor:pointer"><button type="button" class="bare" onclick="setUsersSort('classYear')">Class<span id="usort-classYear"></span></button></th>
               <th style="padding:7px 8px"></th>
             </tr>
           </thead>
@@ -4555,7 +4602,7 @@ window.addEventListener('appinstalled', () => {
     <div class="modal-content" style="max-width:520px">
       <div class="modal-header">
         <h3 id="taskDetailTitle" style="margin:0;font-size:1.05rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></h3>
-        <span class="close" onclick="closeTaskDetail()">&times;</span>
+        <button type="button" class="close" onclick="closeTaskDetail()" aria-label="Close">&times;</button>
       </div>
       <div id="taskDetailBody" style="padding:4px 0 8px"></div>
     </div>
@@ -4565,16 +4612,16 @@ window.addEventListener('appinstalled', () => {
   <div id="avatarPickerModal" class="modal" style="display:none">
     <div class="modal-content" style="max-width:420px">
       <div class="modal-header">
-        <h3>🎭 Choose Your Avatar</h3>
-        <span class="close" onclick="document.getElementById('avatarPickerModal').style.display='none'">&times;</span>
+        <h3>Choose your avatar</h3>
+        <button type="button" class="close" onclick="document.getElementById('avatarPickerModal').style.display='none'" aria-label="Close">&times;</button>
       </div>
       <div id="avatarImgPreview"></div>
       <!-- Image upload section -->
       <div style="margin-bottom:14px;padding:12px;border:1px dashed var(--border);border-radius:8px;text-align:center">
         <p style="font-size:.82rem;color:var(--text-dim);margin:0 0 8px">Upload a photo (JPG or PNG, max 150 KB)</p>
         <label style="display:inline-block;cursor:pointer;padding:7px 16px;border-radius:6px;background:var(--accent);color:#fff;font-size:.85rem;font-weight:600">
-          📷 Upload Image
-          <input type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" onchange="handleAvatarImageUpload(this)" style="display:none"/>
+          Upload a photo
+          <input type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" onchange="handleAvatarImageUpload(this)" style="position:absolute;width:1px;height:1px;opacity:0"/>
         </label>
         <div id="avatarUploadMsg" style="font-size:.8rem;min-height:1.2em;margin-top:6px"></div>
       </div>
@@ -4590,30 +4637,29 @@ window.addEventListener('appinstalled', () => {
       <!-- STEP 1: Registration form -->
       <div id="regStep1" style="max-width:360px;width:100%;padding:28px 24px;border-radius:16px;border:1px solid var(--border);background:var(--surface);box-shadow:0 8px 32px rgba(0,0,0,.28)">
         <div style="text-align:center;margin-bottom:20px">
-          <div style="font-size:2.5rem">🎭</div>
-          <h2 style="margin:8px 0 4px;font-size:1.25rem">Join the Task Board</h2>
+                <h2 style="margin:8px 0 4px;font-size:1.25rem">Join the Task Board</h2>
           <p style="font-size:.85rem;color:var(--text-dim);margin:0">You're not on the Task Board yet. Send a request and an admin will approve it.</p>
           <p style="font-size:.78rem;color:var(--text-dim);margin:8px 0 0">Signed in as <strong class="regWho"></strong> · <a href="#" onclick="joinSignOut();return false" style="color:var(--accent)">Sign out</a></p>
         </div>
         <div style="display:flex;flex-direction:column;gap:11px">
-          <input id="regEmail" type="email" placeholder="yourname@culver.edu" autocomplete="email"
+          <input id="regEmail" aria-label="Culver.edu email" type="email" placeholder="yourname@culver.edu" autocomplete="email"
             style="padding:10px 13px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.93rem;width:100%;box-sizing:border-box"/>
-          <input id="regFirstName" type="text" placeholder="First name" autocomplete="given-name"
+          <input id="regFirstName" aria-label="First name" type="text" placeholder="First name" autocomplete="given-name"
             style="padding:10px 13px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.93rem;width:100%;box-sizing:border-box"/>
-          <input id="regLastName" type="text" placeholder="Last name" autocomplete="family-name"
+          <input id="regLastName" aria-label="Last name" type="text" placeholder="Last name" autocomplete="family-name"
             style="padding:10px 13px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.93rem;width:100%;box-sizing:border-box"/>
-          <select id="regClassYear"
+          <select id="regClassYear" aria-label="Class year"
             style="padding:10px 13px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.93rem;width:100%;box-sizing:border-box">
-            <option value="">— Class year —</option>
+            <option value="">Class year</option>
             <option value="FR">Freshman (FR)</option>
             <option value="SO">Sophomore (SO)</option>
             <option value="JR">Junior (JR)</option>
             <option value="SR">Senior (SR)</option>
             <option value="ADMIN">Staff / Faculty</option>
           </select>
-          <select id="regYear"
+          <select id="regYear" aria-label="School year"
             style="padding:10px 13px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.93rem;width:100%;box-sizing:border-box">
-            <option value="">— School year (optional) —</option>
+            <option value="">School year (optional)</option>
             <option value="2025-26">2025–26</option>
             <option value="2026-27">2026–27</option>
             <option value="2027-28">2027–28</option>
@@ -4623,14 +4669,13 @@ window.addEventListener('appinstalled', () => {
             style="margin-top:4px;padding:12px;border-radius:8px;border:none;background:var(--accent);color:#fff;font-size:.95rem;font-weight:700;cursor:pointer;letter-spacing:.01em">
             Request Access
           </button>
-          <div id="regMsg" style="font-size:.83rem;min-height:1.2em;text-align:center;color:#E07070"></div>
+          <div id="regMsg" style="font-size:.83rem;min-height:1.2em;text-align:center;color:var(--bad-text)"></div>
         </div>
       </div>
 
       <!-- STEP 2: Submitted confirmation -->
       <div id="regStep2" style="display:none;max-width:360px;width:100%;padding:36px 24px;border-radius:16px;border:1px solid var(--border);background:var(--surface);box-shadow:0 8px 32px rgba(0,0,0,.28);text-align:center">
-        <div style="font-size:3rem;margin-bottom:12px">📬</div>
-        <h2 style="margin:0 0 10px;font-size:1.2rem">Request Submitted!</h2>
+        <h2 style="margin:0 0 10px;font-size:1.2rem">Request sent</h2>
         <p style="font-size:.88rem;color:var(--text-dim);margin:0 0 20px;line-height:1.5">Your request is waiting for an admin to review it. You'll be able to sign in once it's approved.</p>
         <div style="background:var(--surface-inset);border-radius:10px;padding:14px;font-size:.83rem;color:var(--text-dim);line-height:1.6;margin-bottom:20px">
           Leave this page open and it will update by itself once you're approved,<br>
@@ -4643,8 +4688,8 @@ window.addEventListener('appinstalled', () => {
 
       <!-- STEP 3: Status check result (approved / denied / pending) -->
       <div id="regStep3" style="display:none;max-width:360px;width:100%;padding:36px 24px;border-radius:16px;border:1px solid var(--border);background:var(--surface);box-shadow:0 8px 32px rgba(0,0,0,.28);text-align:center">
-        <div id="regStatusIcon" style="font-size:3rem;margin-bottom:12px">⏳</div>
-        <h2 id="regStatusTitle" style="margin:0 0 10px;font-size:1.2rem">Still Pending</h2>
+        <div id="regStatusIcon" style="font-size:3rem;margin-bottom:12px"></div>
+        <h2 id="regStatusTitle" style="margin:0 0 10px;font-size:1.2rem">Still pending</h2>
         <p id="regStatusMsg" style="font-size:.88rem;color:var(--text-dim);margin:0 0 20px;line-height:1.5"></p>
         <button id="regStatusBtn" style="display:none;padding:10px 20px;border-radius:8px;border:none;background:var(--accent);color:#fff;font-size:.9rem;font-weight:700;cursor:pointer;margin:0 6px 10px"></button>
         <button onclick="joinSignOut()" style="padding:10px 20px;border-radius:8px;border:1px solid var(--border);background:var(--surface-inset);color:var(--text);font-size:.88rem;cursor:pointer">
