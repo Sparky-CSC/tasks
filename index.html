@@ -543,6 +543,7 @@
     #usersModalContent>:not(.modal-header),#avatarPickerModal .modal-content>:not(.modal-header),#taskDetailBody{margin-left:16px;margin-right:16px}
     @media (pointer:coarse){#userAvatarEmoji,#usersExpandBtn{min-width:44px;min-height:44px}}
     @media (pointer:coarse){.btn,.btn-small,.stats-tab,.dark-mode-toggle,.sign-out-btn,select,.modal input:not([type=checkbox]):not([type=radio]),#usersTableWrap button,#pendingRequestsWrap button{min-height:44px}}
+    @media (max-width:340px){.guide-word{display:none}}
     @media (prefers-reduced-motion:reduce){
       *{animation:none!important;transition:none!important}
     }
@@ -566,6 +567,7 @@
         <p>Culver-Stockton College Technical Theatre</p>
       </div>
       <div class="header-right">
+        <button class="dark-mode-toggle" id="guideBtn" onclick="openAppGuide()" aria-label="Guide: setup and how to use the To-Do List"><span aria-hidden="true">?</span><span class="guide-word"> Guide</span></button>
         <button class="dark-mode-toggle" onclick="toggleDarkMode()" title="Switch between light and dark" id="darkModeBtn">Light</button>
         <div class="user-info" id="userInfo" style="display:none;">
           <button class="btn btn-small" id="manageUsersBtn" onclick="openUsersModal()" style="display:none;font-size:.8rem;padding:5px 10px;position:relative">Users<span id="pendingNavBadge" style="display:none;position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:8px;background:var(--danger);color:#fff;font-size:.65rem;font-weight:700;line-height:16px;text-align:center;padding:0 3px"></span></button>
@@ -593,6 +595,7 @@
     <div class="login-screen" id="loginScreen">
       <h2>Sign in to continue</h2>
       <p>View and manage your production team's tasks</p>
+      <p style="margin-top:6px"><a href="#" onclick="openAppGuide();return false;" style="color:var(--accent-text)">New here? Read the guide</a> · <a href="ToDo-List-Guide.pdf" download style="color:var(--accent-text)">Download it (PDF)</a></p>
       <button class="google-signin-btn" onclick="handleSignIn()">
         <svg class="google-icon" viewBox="0 0 24 24">
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -2264,13 +2267,13 @@ function toggleDarkMode(){
   document.body.classList.toggle('dark-mode');
   const isDark=document.body.classList.contains('dark-mode');
   localStorage.setItem('darkMode',isDark);
-  const btn=document.querySelector('.dark-mode-toggle');
+  const btn=document.getElementById('darkModeBtn');
   if(btn) btn.textContent = isDark ? 'Light' : 'Dark';
 }
 // Default to dark mode; only go light if user explicitly chose it
 (function(){
   const saved=localStorage.getItem('darkMode');
-  const btn=document.querySelector('.dark-mode-toggle');
+  const btn=document.getElementById('darkModeBtn');
   if(saved==='false'){
     // user chose light
     if(btn) btn.textContent='Dark';
@@ -4701,6 +4704,14 @@ window.addEventListener('appinstalled', () => {
   </div>
 
   <!-- Google APIs last -->
+  <script type="module">
+    // Built-in guide: the Guide button, and once by itself on someone's first visit (not on kiosk tablets).
+    import GUIDE from './guide-data.js';
+    import { openGuide, autoOpenGuide } from './shop-guide.js';
+    window.openAppGuide = (tab) => openGuide(GUIDE, tab);
+    let kiosk = false; try { kiosk = localStorage.getItem('kioskMode') === '1'; } catch (e) {}
+    if (!kiosk) autoOpenGuide(GUIDE);
+  </script>
   <script async defer src="https://apis.google.com/js/api.js" onload="gapiLoaded()"></script>
   <script async defer src="https://accounts.google.com/gsi/client" onload="gisLoaded(); gsiIdLoaded();"></script>
 </body>
