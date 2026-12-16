@@ -1519,13 +1519,14 @@ async function loadTasks(){
     const rows = KIOSK_NOAUTH
       ? ((await kioskApi('tasks')).rows || [])
       : ((await gapi.client.sheets.spreadsheets.values.get({
-          spreadsheetId: SHEET_ID, range: 'Untitled!A2:Q'
+          spreadsheetId: SHEET_ID, range: 'Untitled!A2:R'
         })).result.values || []);
     if(KIOSK_NOAUTH) window._kioskCompletedCount = rows.filter(r=>r[6]==='TRUE').length;
     // Sheet columns: A=Task B=Description C=Priority D=DueDate E=DueTime
     //   F=AssignedTo G=Completed H=CompletedBy I=DateCompleted J=Notify
     //   K=NotificationEmails L=Category M=Comments N=ReminderInterval O=Status P=Workers
     //   Q=Order (admin-set place in the "Do This First" section; blank = not in it)
+    //   R=Place (admin-set place in "Everything else"; blank = automatic order)
     const mappedTasks = rows.map((row,idx)=>({
       id: idx+2,
       task: row[0]||'',
@@ -1544,6 +1545,7 @@ async function loadTasks(){
       status: row[14]||'',                       // '' | 'IN_PROGRESS' | 'COMPLETE'
       workers: (()=>{ try{ return row[15] ? JSON.parse(row[15]) : []; }catch(e){ return []; } })(),
       order: parseInt(row[16])||0,
+      rank: parseInt(row[17])||0,
       createdBy: ''
     }));
     doneTasks = mappedTasks.filter(t=>t.task.trim() && t.completed);
@@ -1729,6 +1731,12 @@ function compareTasks(a,b){
   const fa = isFirst(a), fb = isFirst(b);
   if(fa!==fb) return fa ? -1 : 1;
   if(fa && a.order!==b.order) return a.order-b.order;
+  if(!fa){
+    // admin-placed tasks in "Everything else" keep their place; unplaced ones follow
+    const ra = a.rank||0, rb = b.rank||0;
+    if((ra>0)!==(rb>0)) return ra>0 ? -1 : 1;
+    if(ra && ra!==rb) return ra-rb;
+  }
   const oa = isOverdue(a.dueDate) ? 0 : 1, ob = isOverdue(b.dueDate) ? 0 : 1;
   if(oa!==ob) return oa-ob;
   const order = {High:1, Medium:2, Low:3};
@@ -1797,15 +1805,25 @@ function toggleCollapseAll(){
   renderTasks();
 }
 
-// ── "Do this first" placement (admins; saved in column Q so everyone sees it) ──
-function firstOrderIds(){ return allTasks.filter(isFirst).sort((a,b)=>a.order-b.order).map(t=>t.id); }
-async function saveFirstOrder(ids){
+// ── Task placement (admins; saved in the sheet so everyone sees the same order) ──
+// Column Q = place in "Do this first" (blank = not in it).
+// Column R = place in "Everything else" once an admin has moved something there;
+// tasks with no R value (e.g. new ones) follow the automatic order below the placed ones.
+function sectionIds(first){
+  return allTasks.filter(t=>isFirst(t)===first).sort(compareTasks).map(t=>t.id);
+}
+async function saveTaskOrder(firstIds, restIds){
   if(!isAdmin) return alert('Only administrators can set the order of tasks.');
-  const want = new Map(ids.map((id,i)=>[id,i+1]));
   const changed = [];
+  const fWant = new Map(firstIds.map((id,i)=>[id,i+1]));
+  const rWant = restIds ? new Map(restIds.map((id,i)=>[id,i+1])) : null;
   for(const t of allTasks){
-    const n = want.get(t.id) || 0;
-    if((t.order||0) !== n){ changed.push({ t, n }); t.order = n; }
+    const f = fWant.get(t.id) || 0;
+    if((t.order||0) !== f){ changed.push({ col:'Q', row:t.id, v:f }); t.order = f; }
+    if(rWant && rWant.has(t.id)){
+      const r = rWant.get(t.id);
+      if((t.rank||0) !== r){ changed.push({ col:'R', row:t.id, v:r }); t.rank = r; }
+    }
   }
   if(!changed.length) return;
   allTasks.sort(compareTasks);
@@ -1815,8 +1833,8 @@ async function saveFirstOrder(ids){
       spreadsheetId: SHEET_ID,
       resource: {
         valueInputOption: 'RAW',
-        data: [{ range:'Untitled!Q1', values:[['Order']] }]
-          .concat(changed.map(({t,n})=>({ range:`Untitled!Q${t.id}`, values:[[n ? n : '']] })))
+        data: [{ range:'Untitled!Q1:R1', values:[['Order','Place']] }]
+          .concat(changed.map(c=>({ range:`Untitled!${c.col}${c.row}`, values:[[c.v ? c.v : '']] })))
       }
     });
   }catch(err){
@@ -1825,17 +1843,24 @@ async function saveFirstOrder(ids){
   }
 }
 function setFirstTask(id, on){
-  const ids = firstOrderIds().filter(x=>x!==id);
+  const ids = sectionIds(true).filter(x=>x!==id);
   if(on) ids.push(id);                  // joins at the bottom of the section
-  saveFirstOrder(ids);
+  saveTaskOrder(ids, null);
 }
-function moveFirstTask(id, dir){
-  const ids = firstOrderIds();
-  const i = ids.indexOf(id), j = i + dir;
-  if(i<0 || j<0 || j>=ids.length) return;
-  [ids[i], ids[j]] = [ids[j], ids[i]];
-  saveFirstOrder(ids);
+// Move a task one step past its visible neighbour in its section (filters respected)
+function moveTask(id, dir){
+  const t = allTasks.find(x=>x.id===id); if(!t) return;
+  const first = isFirst(t);
+  const visible = tasks.filter(x=>!x.completed && isFirst(x)===first).map(x=>x.id);
+  const vi = visible.indexOf(id), nb = visible[vi+dir];
+  if(vi<0 || nb===undefined) return;
+  const ids = sectionIds(first).filter(x=>x!==id);
+  const ni = ids.indexOf(nb);
+  ids.splice(dir<0 ? ni : ni+1, 0, id);
+  if(first) saveTaskOrder(ids, null);
+  else saveTaskOrder(sectionIds(true), ids);
 }
+function moveFirstTask(id, dir){ moveTask(id, dir); }
 
 function renderTasks(){
   updateCollapseAllBtn();
@@ -1843,17 +1868,18 @@ function renderTasks(){
   if(tasks.length===0){ list.innerHTML='<div class="loading">No tasks here. Everything is done, or a filter is hiding the rest.</div>'; return; }
   const escD = v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const firstIds = tasks.filter(isFirst).map(t=>t.id);
+  const restIds = tasks.filter(t=>!t.completed && !isFirst(t)).map(t=>t.id);
   list.innerHTML = tasks.map((t,i)=>{
     let head = '';
     if(firstIds.length){
       if(i===0 && isFirst(t)) head = '<div class="list-section-head first" role="heading" aria-level="2">Do this first</div>';
       else if(!isFirst(t) && (i===0 || isFirst(tasks[i-1]))) head = '<div class="list-section-head" role="heading" aria-level="2">Everything else</div>';
     }
-    return head + renderTaskCard(t, firstIds, escD);
+    return head + renderTaskCard(t, isFirst(t) ? firstIds : restIds, escD);
   }).join('');
 }
 
-function renderTaskCard(t, firstIds, escD){
+function renderTaskCard(t, sectionList, escD){
   {
     if(t.completed){
       return `
@@ -1897,9 +1923,9 @@ function renderTaskCard(t, firstIds, escD){
                 ${t.notify ? '<span class="badge notification-badge">Notify</span>':''}
                 ${overdue ? '<span class="badge overdue-badge">Overdue</span>':''}
                 ${t.status==='IN_PROGRESS' ? '<span class="badge" style="background:rgba(200,120,32,.2);color:var(--warn-text);border:1px solid rgba(200,120,32,.35)">In progress</span>':''}
-                ${isAdmin && isFirst(t) ? `<span class="order-btns">
-                  <button type="button" class="order-btn" aria-label="Move ${escD(t.task)} up" title="Move up" ${firstIds[0]===t.id?'disabled':''} onclick="event.stopPropagation();moveFirstTask(${t.id},-1)">▲</button>
-                  <button type="button" class="order-btn" aria-label="Move ${escD(t.task)} down" title="Move down" ${firstIds[firstIds.length-1]===t.id?'disabled':''} onclick="event.stopPropagation();moveFirstTask(${t.id},1)">▼</button>
+                ${isAdmin && sectionList.length>1 ? `<span class="order-btns">
+                  <button type="button" class="order-btn" aria-label="Move ${escD(t.task)} up" title="Move up" ${sectionList[0]===t.id?'disabled':''} onclick="event.stopPropagation();moveTask(${t.id},-1)">▲</button>
+                  <button type="button" class="order-btn" aria-label="Move ${escD(t.task)} down" title="Move down" ${sectionList[sectionList.length-1]===t.id?'disabled':''} onclick="event.stopPropagation();moveTask(${t.id},1)">▼</button>
                 </span>` : ''}
               </div>
               ${t.description ? `<div class="todo-description">${t.description}</div>`:''}
@@ -2337,8 +2363,8 @@ async function deleteTask(taskId){
   if(!confirm('Are you sure you want to delete this task?')) return;
   try{
     await gapi.client.sheets.spreadsheets.values.update({
-      spreadsheetId:SHEET_ID, range:`Untitled!A${taskId}:Q${taskId}`, valueInputOption:'RAW',
-      resource:{ values:[['','','','','','','','','','','','','','','','','']] }
+      spreadsheetId:SHEET_ID, range:`Untitled!A${taskId}:R${taskId}`, valueInputOption:'RAW',
+      resource:{ values:[['','','','','','','','','','','','','','','','','','']] }
     });
     const list=document.getElementById('todoList'); const msg=document.createElement('div');
     msg.className='success'; msg.textContent='Task deleted.'; list.insertBefore(msg,list.firstChild);
@@ -2970,9 +2996,9 @@ async function bulkDeleteSelected(){
     try{
       await gapi.client.sheets.spreadsheets.values.update({
         spreadsheetId:SHEET_ID,
-        range:`Untitled!A${taskId}:Q${taskId}`,
+        range:`Untitled!A${taskId}:R${taskId}`,
         valueInputOption:'RAW',
-        resource:{ values:[['','','','','','','','','','','','','','','','','']] }
+        resource:{ values:[['','','','','','','','','','','','','','','','','','']] }
       });
     }catch(err){ errors.push(taskId); }
   }
@@ -3457,6 +3483,7 @@ window.titleCollapseClick=titleCollapseClick;
 window.toggleCollapseAll=toggleCollapseAll;
 window.setFirstTask=setFirstTask;
 window.moveFirstTask=moveFirstTask;
+window.moveTask=moveTask;
 window.duplicateTask=duplicateTask;
 window.addComment=addComment;
 window.toggleFilters=toggleFilters;
