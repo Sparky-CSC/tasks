@@ -292,6 +292,21 @@
     }
     .meta-item{display:flex;align-items:center;gap:3px;white-space:nowrap}
     .todo-actions{display:flex;gap:5px;flex-wrap:wrap}
+    /* ── Expand / collapse ── */
+    .collapse-btn{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:.9em;line-height:1;padding:4px 6px;margin:-4px 0 -4px -6px;border-radius:3px;transition:transform .15s ease;flex-shrink:0}
+    .collapse-btn:hover{color:var(--offwhite);background:var(--surface-raised)}
+    .collapse-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+    .todo-item.collapsed .collapse-btn{transform:rotate(-90deg)}
+    .todo-item.collapsed .todo-description,
+    .todo-item.collapsed .todo-meta,
+    .todo-item.collapsed .todo-actions,
+    .todo-item.collapsed .comments-section,
+    .todo-item.collapsed .todo-item-right{display:none !important}
+    .todo-item.collapsed .todo-item-header{margin-bottom:0}
+    .todo-item.collapsed .todo-title-row{margin-bottom:0}
+    body:not(.bulk-mode) .todo-title.collapsible{cursor:pointer}
+    @media (prefers-reduced-motion:reduce){.collapse-btn{transition:none}}
+    @media (pointer:coarse){.collapse-btn{padding:8px 10px;margin:-8px -2px -8px -10px;font-size:1em}}
     .todo-item-right{display:flex;gap:5px;flex-shrink:0;flex-wrap:wrap}
     /* ── Badges ── */
     .badge{
@@ -629,6 +644,7 @@
         <input type="text" class="search-box" id="searchBox" placeholder="Search tasks" aria-label="Search tasks" oninput="applyFilters()"/>
         <button class="btn btn-success" onclick="openTaskModal()" id="createBtn" style="display:none;">New</button>
         <button class="btn toggle-section-btn" onclick="toggleFilters()"><span id="filterToggleIcon" aria-hidden="true">▾</span> Filter</button>
+        <button class="btn" id="collapseAllBtn" onclick="toggleCollapseAll()" title="Collapse or expand every task">Collapse all</button>
         <button class="btn" onclick="openPrinterSettings()">Print</button>
         <button class="btn" onclick="loadTasks()">Refresh</button>
         <button class="btn btn-danger" id="bulkModeBtn" onclick="toggleBulkMode()" style="display:none">Select</button>
@@ -1718,20 +1734,70 @@ function isOverdue(dueStr){
   return d < now.setHours(0,0,0,0);
 }
 
+// ── Expand / collapse (remembered on this device) ──
+// collapseDefault is what "Collapse all"/"Expand all" set; collapseExceptions holds
+// tasks toggled one at a time against that default, so new tasks follow the default.
+let collapseDefault = localStorage.getItem('collapseDefault') === '1';
+let collapseExceptions = new Set((()=>{ try{ return JSON.parse(localStorage.getItem('collapseExceptions')||'[]'); }catch(e){ return []; } })());
+function saveCollapseState(){
+  localStorage.setItem('collapseDefault', collapseDefault ? '1' : '0');
+  localStorage.setItem('collapseExceptions', JSON.stringify([...collapseExceptions]));
+}
+function isCollapsed(id){ return collapseDefault !== collapseExceptions.has(String(id)); }
+function collapseBtn(t){
+  const c = isCollapsed(t.id);
+  return `<button type="button" class="collapse-btn" aria-expanded="${!c}" aria-label="${c?'Expand':'Collapse'} task" title="${c?'Show details':'Hide details'}" onclick="event.stopPropagation();toggleTaskCollapse(${t.id})">▾</button>`;
+}
+function setTaskCollapsed(id, collapsed){
+  const key = String(id);
+  if(collapsed === collapseDefault) collapseExceptions.delete(key); else collapseExceptions.add(key);
+  saveCollapseState();
+  const row = document.querySelector(`.todo-item[data-id="${id}"]`);
+  if(row){
+    row.classList.toggle('collapsed', collapsed);
+    const b = row.querySelector('.collapse-btn');
+    if(b){ b.setAttribute('aria-expanded', String(!collapsed)); b.setAttribute('aria-label', (collapsed?'Expand':'Collapse')+' task'); b.title = collapsed?'Show details':'Hide details'; }
+  }
+  updateCollapseAllBtn();
+}
+function toggleTaskCollapse(id){ setTaskCollapsed(id, !isCollapsed(id)); }
+function titleCollapseClick(e, id){
+  if(typeof bulkMode !== 'undefined' && bulkMode) return; // let the row select in Select mode
+  e.stopPropagation();
+  toggleTaskCollapse(id);
+}
+function updateCollapseAllBtn(){
+  const b = document.getElementById('collapseAllBtn'); if(!b) return;
+  // Offer "Expand all" once every task on screen is collapsed
+  const ids = (typeof tasks !== 'undefined' ? tasks : []).map(t=>t.id);
+  const allCollapsed = ids.length ? ids.every(isCollapsed) : collapseDefault;
+  b.textContent = allCollapsed ? 'Expand all' : 'Collapse all';
+}
+function toggleCollapseAll(){
+  const ids = tasks.map(t=>t.id);
+  const allCollapsed = ids.length ? ids.every(isCollapsed) : collapseDefault;
+  collapseDefault = !allCollapsed;
+  collapseExceptions.clear();
+  saveCollapseState();
+  renderTasks();
+}
+
 function renderTasks(){
+  updateCollapseAllBtn();
   const list=document.getElementById('todoList');
   if(tasks.length===0){ list.innerHTML='<div class="loading">No tasks here. Everything is done, or a filter is hiding the rest.</div>'; return; }
   const escD = v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   list.innerHTML = tasks.map(t=>{
     if(t.completed){
       return `
-      <div class="todo-item priority-${escD((t.priority||'medium').toLowerCase())}" data-id="${t.id}" style="opacity:.9">
+      <div class="todo-item priority-${escD((t.priority||'medium').toLowerCase())}${isCollapsed(t.id)?' collapsed':''}" data-id="${t.id}" style="opacity:.9">
         <div class="todo-item-header">
           <div class="todo-item-left">
             <span class="checkbox" style="display:inline-flex;align-items:center;justify-content:center;color:var(--ok-text);font-weight:700" title="Completed">✓</span>
             <div class="todo-content">
               <div class="todo-title-row">
-                <div class="todo-title" style="text-decoration:line-through">${t.task}</div>
+                ${collapseBtn(t)}
+                <div class="todo-title collapsible" style="text-decoration:line-through" onclick="titleCollapseClick(event,${t.id})">${t.task}</div>
                 <span class="badge" style="background:rgba(106,172,128,.18);color:var(--ok-text);border:1px solid rgba(106,172,128,.35)">Completed</span>
                 ${t.category ? `<span class="badge category-badge">${t.category}</span>`:''}
               </div>
@@ -1750,14 +1816,15 @@ function renderTasks(){
     const overdue = isOverdue(t.dueDate);
     const dueDisp = t.dueDate ? formatDueDisplay(t.dueDate) : '';
     return `
-      <div class="todo-item priority-${t.priority.toLowerCase()}" data-id="${t.id}" onclick="bulkItemClick(event,${t.id})">
+      <div class="todo-item priority-${t.priority.toLowerCase()}${isCollapsed(t.id)?' collapsed':''}" data-id="${t.id}" onclick="bulkItemClick(event,${t.id})">
         <div class="todo-item-header">
           <div class="todo-item-left">
             <input type="checkbox" class="task-select-cb" aria-label="Select ${escD(t.task)}" data-task-id="${t.id}" onchange="bulkUpdateCount()" onclick="event.stopPropagation()">
             ${canComplete ? `<input type="checkbox" class="checkbox" aria-label="Mark ${escD(t.task)} complete" onchange="toggleTask(${t.id})" onclick="event.stopPropagation()">` : `<span class="checkbox" style="opacity:.3;cursor:not-allowed" role="img" aria-label="Sign in with a full account to complete tasks" title="Sign in with a full account to complete tasks">○</span>`}
             <div class="todo-content">
               <div class="todo-title-row">
-                <div class="todo-title">${t.task}</div>
+                ${collapseBtn(t)}
+                <div class="todo-title collapsible" onclick="titleCollapseClick(event,${t.id})">${t.task}</div>
                 <span class="badge priority-badge priority-${t.priority.toLowerCase()}">${t.priority}</span>
                 ${t.category ? `<span class="badge category-badge">${t.category}</span>`:''}
                 ${t.notify ? '<span class="badge notification-badge">Notify</span>':''}
@@ -1804,6 +1871,7 @@ async function toggleTask(taskId){
   const initialsInput=document.getElementById(`initials-${taskId}`);
   const initials=initialsInput?.value.trim().toUpperCase();
   if(!initials){
+    if(isCollapsed(taskId)) setTaskCollapsed(taskId, false);
     alert('Please enter your initials before marking the task as complete.');
     const cb=document.querySelector(`[data-id="${taskId}"] .checkbox`); if(cb) cb.checked=false;
     return;
@@ -3298,6 +3366,9 @@ window.bulkItemClick=bulkItemClick;
 window.applyFilters=applyFilters;
 window.loadTasks=loadTasks;
 window.toggleComments=toggleComments;
+window.toggleTaskCollapse=toggleTaskCollapse;
+window.titleCollapseClick=titleCollapseClick;
+window.toggleCollapseAll=toggleCollapseAll;
 window.addComment=addComment;
 window.toggleFilters=toggleFilters;
 window.printReceipt=printReceipt;
