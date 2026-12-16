@@ -320,6 +320,13 @@
     .priority-badge.priority-low{background:rgba(62,120,168,.2);color:var(--info-text);border:1px solid rgba(62,120,168,.35)}
     .notification-badge{background:rgba(130,70,160,.2);color:var(--note-text);border:1px solid rgba(130,70,160,.35)}
     .category-badge{background:rgba(30,130,160,.2);color:var(--cat-text);border:1px solid rgba(30,130,160,.35)}
+    .list-section-head{font-size:.72em;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);padding:10px 14px 6px;border-bottom:1px solid var(--border)}
+    .list-section-head.first{color:var(--amber)}
+    .order-btns{display:inline-flex;gap:2px;margin-left:auto}
+    .order-btn{background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:4px;cursor:pointer;font-size:.8em;line-height:1;padding:4px 7px}
+    .order-btn:hover:not(:disabled){border-color:var(--amber);color:var(--amber)}
+    .order-btn:disabled{opacity:.3;cursor:default}
+    @media (pointer:coarse){.order-btn{padding:8px 11px;font-size:.9em}}
     .overdue-badge{background:rgba(201,64,64,.2);color:var(--bad-text);border:1px solid rgba(201,64,64,.35)}
     /* ── Initials input ── */
     .initials-input{
@@ -1512,12 +1519,13 @@ async function loadTasks(){
     const rows = KIOSK_NOAUTH
       ? ((await kioskApi('tasks')).rows || [])
       : ((await gapi.client.sheets.spreadsheets.values.get({
-          spreadsheetId: SHEET_ID, range: 'Untitled!A2:P'
+          spreadsheetId: SHEET_ID, range: 'Untitled!A2:Q'
         })).result.values || []);
     if(KIOSK_NOAUTH) window._kioskCompletedCount = rows.filter(r=>r[6]==='TRUE').length;
     // Sheet columns: A=Task B=Description C=Priority D=DueDate E=DueTime
     //   F=AssignedTo G=Completed H=CompletedBy I=DateCompleted J=Notify
     //   K=NotificationEmails L=Category M=Comments N=ReminderInterval O=Status P=Workers
+    //   Q=Order (admin-set place in the "Do This First" section; blank = not in it)
     const mappedTasks = rows.map((row,idx)=>({
       id: idx+2,
       task: row[0]||'',
@@ -1535,6 +1543,7 @@ async function loadTasks(){
       reminderInterval: parseInt(row[13])||60,  // minutes, default 60
       status: row[14]||'',                       // '' | 'IN_PROGRESS' | 'COMPLETE'
       workers: (()=>{ try{ return row[15] ? JSON.parse(row[15]) : []; }catch(e){ return []; } })(),
+      order: parseInt(row[16])||0,
       createdBy: ''
     }));
     doneTasks = mappedTasks.filter(t=>t.task.trim() && t.completed);
@@ -1714,7 +1723,12 @@ function showStatsTab(tab){
 
 // Task order: overdue first, then High > Medium > Low, then soonest due date
 // (no due date last), then alphabetical.
+function isFirst(t){ return !t.completed && t.order>0; }
 function compareTasks(a,b){
+  // Admin-placed "Do This First" tasks lead, in the order the admin set
+  const fa = isFirst(a), fb = isFirst(b);
+  if(fa!==fb) return fa ? -1 : 1;
+  if(fa && a.order!==b.order) return a.order-b.order;
   const oa = isOverdue(a.dueDate) ? 0 : 1, ob = isOverdue(b.dueDate) ? 0 : 1;
   if(oa!==ob) return oa-ob;
   const order = {High:1, Medium:2, Low:3};
@@ -1783,12 +1797,64 @@ function toggleCollapseAll(){
   renderTasks();
 }
 
+// ── "Do this first" placement (admins; saved in column Q so everyone sees it) ──
+function firstOrderIds(){ return allTasks.filter(isFirst).sort((a,b)=>a.order-b.order).map(t=>t.id); }
+async function saveFirstOrder(ids){
+  if(!isAdmin) return alert('Only administrators can set the order of tasks.');
+  const want = new Map(ids.map((id,i)=>[id,i+1]));
+  const changed = [];
+  for(const t of allTasks){
+    const n = want.get(t.id) || 0;
+    if((t.order||0) !== n){ changed.push({ t, n }); t.order = n; }
+  }
+  if(!changed.length) return;
+  allTasks.sort(compareTasks);
+  applyFilters();                       // show the new order right away
+  try{
+    await gapi.client.sheets.spreadsheets.values.batchUpdate({
+      spreadsheetId: SHEET_ID,
+      resource: {
+        valueInputOption: 'RAW',
+        data: [{ range:'Untitled!Q1', values:[['Order']] }]
+          .concat(changed.map(({t,n})=>({ range:`Untitled!Q${t.id}`, values:[[n ? n : '']] })))
+      }
+    });
+  }catch(err){
+    alert('Could not save the order: '+(err?.result?.error?.message||err?.message||JSON.stringify(err)));
+    loadTasks();
+  }
+}
+function setFirstTask(id, on){
+  const ids = firstOrderIds().filter(x=>x!==id);
+  if(on) ids.push(id);                  // joins at the bottom of the section
+  saveFirstOrder(ids);
+}
+function moveFirstTask(id, dir){
+  const ids = firstOrderIds();
+  const i = ids.indexOf(id), j = i + dir;
+  if(i<0 || j<0 || j>=ids.length) return;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  saveFirstOrder(ids);
+}
+
 function renderTasks(){
   updateCollapseAllBtn();
   const list=document.getElementById('todoList');
   if(tasks.length===0){ list.innerHTML='<div class="loading">No tasks here. Everything is done, or a filter is hiding the rest.</div>'; return; }
   const escD = v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  list.innerHTML = tasks.map(t=>{
+  const firstIds = tasks.filter(isFirst).map(t=>t.id);
+  list.innerHTML = tasks.map((t,i)=>{
+    let head = '';
+    if(firstIds.length){
+      if(i===0 && isFirst(t)) head = '<div class="list-section-head first" role="heading" aria-level="2">Do this first</div>';
+      else if(!isFirst(t) && (i===0 || isFirst(tasks[i-1]))) head = '<div class="list-section-head" role="heading" aria-level="2">Everything else</div>';
+    }
+    return head + renderTaskCard(t, firstIds, escD);
+  }).join('');
+}
+
+function renderTaskCard(t, firstIds, escD){
+  {
     if(t.completed){
       return `
       <div class="todo-item priority-${escD((t.priority||'medium').toLowerCase())}${isCollapsed(t.id)?' collapsed':''}" data-id="${t.id}" style="opacity:.9">
@@ -1831,6 +1897,10 @@ function renderTasks(){
                 ${t.notify ? '<span class="badge notification-badge">Notify</span>':''}
                 ${overdue ? '<span class="badge overdue-badge">Overdue</span>':''}
                 ${t.status==='IN_PROGRESS' ? '<span class="badge" style="background:rgba(200,120,32,.2);color:var(--warn-text);border:1px solid rgba(200,120,32,.35)">In progress</span>':''}
+                ${isAdmin && isFirst(t) ? `<span class="order-btns">
+                  <button type="button" class="order-btn" aria-label="Move ${escD(t.task)} up" title="Move up" ${firstIds[0]===t.id?'disabled':''} onclick="event.stopPropagation();moveFirstTask(${t.id},-1)">▲</button>
+                  <button type="button" class="order-btn" aria-label="Move ${escD(t.task)} down" title="Move down" ${firstIds[firstIds.length-1]===t.id?'disabled':''} onclick="event.stopPropagation();moveFirstTask(${t.id},1)">▼</button>
+                </span>` : ''}
               </div>
               ${t.description ? `<div class="todo-description">${t.description}</div>`:''}
               <div class="todo-meta">
@@ -1842,6 +1912,7 @@ function renderTasks(){
               <div class="todo-actions">
                 <button class="btn btn-small" onclick="event.stopPropagation();showTaskDetail(${t.id})" title="View task details & activity log">Details${t.workers&&t.workers.length>0?` <span style="background:var(--accent);color:#fff;border-radius:9px;padding:1px 5px;font-size:.72rem">${t.workers.length}</span>`:''}</button>
                 ${isEditor ? `<button class="btn btn-small btn-info" onclick="openEditTask(${t.id})">Edit</button>` : ''}
+                ${isAdmin ? `<button class="btn btn-small" onclick="event.stopPropagation();setFirstTask(${t.id},${!isFirst(t)})" title="${isFirst(t)?'Take this task out of the Do this first section':'Put this task in the Do this first section at the top of the list'}">${isFirst(t)?'Not first':'Do first'}</button>` : ''}
                 ${isAdmin ? `<button class="btn btn-small btn-danger" onclick="deleteTask(${t.id})">Delete</button>` : ''}
                 ${canComplete ? `<button class="btn btn-small ${t.status==='IN_PROGRESS'?'btn-warning':''}" onclick="markInProgress(${t.id})" title="Mark as In Progress">${t.status==='IN_PROGRESS'?'In progress':'Working on it'}</button>` : ''}
                 <button class="btn btn-small" onclick="toggleComments(${t.id})">Comments</button>
@@ -1865,7 +1936,7 @@ function renderTasks(){
           </div>
         </div>
       </div>`;
-  }).join('');
+  }
 }
 
 async function toggleTask(taskId){
@@ -2252,8 +2323,8 @@ async function deleteTask(taskId){
   if(!confirm('Are you sure you want to delete this task?')) return;
   try{
     await gapi.client.sheets.spreadsheets.values.update({
-      spreadsheetId:SHEET_ID, range:`Untitled!A${taskId}:O${taskId}`, valueInputOption:'RAW',
-      resource:{ values:[['','','','','','','','','','','','','','','']] }
+      spreadsheetId:SHEET_ID, range:`Untitled!A${taskId}:Q${taskId}`, valueInputOption:'RAW',
+      resource:{ values:[['','','','','','','','','','','','','','','','','']] }
     });
     const list=document.getElementById('todoList'); const msg=document.createElement('div');
     msg.className='success'; msg.textContent='Task deleted.'; list.insertBefore(msg,list.firstChild);
@@ -2885,9 +2956,9 @@ async function bulkDeleteSelected(){
     try{
       await gapi.client.sheets.spreadsheets.values.update({
         spreadsheetId:SHEET_ID,
-        range:`Untitled!A${taskId}:O${taskId}`,
+        range:`Untitled!A${taskId}:Q${taskId}`,
         valueInputOption:'RAW',
-        resource:{ values:[['','','','','','','','','','','','','','','']] }
+        resource:{ values:[['','','','','','','','','','','','','','','','','']] }
       });
     }catch(err){ errors.push(taskId); }
   }
@@ -3370,6 +3441,8 @@ window.toggleComments=toggleComments;
 window.toggleTaskCollapse=toggleTaskCollapse;
 window.titleCollapseClick=titleCollapseClick;
 window.toggleCollapseAll=toggleCollapseAll;
+window.setFirstTask=setFirstTask;
+window.moveFirstTask=moveFirstTask;
 window.addComment=addComment;
 window.toggleFilters=toggleFilters;
 window.printReceipt=printReceipt;

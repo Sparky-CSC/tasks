@@ -46,6 +46,7 @@ export default {
         ['Assign it', 'In **Assign to**, type a name or pick one from the list. The **reminder interval** (minutes) sets how often that person is reminded while it\'s in progress; **0** turns reminders off.'],
         ['Get told when it\'s done', 'Tick **Send email when task is completed** and add email addresses (press Enter after each).'],
         ['Attach files', 'Drawings, photos or cut lists, up to 5 MB each.'],
+        ['Put tasks first (admins)', 'Open a task and tap **Do first** to move it into the **Do this first** section at the top of everyone\'s list. Use the **▲ ▼** arrows beside it to set the order, and **Not first** to send it back to the regular list.'],
         ['Change or remove', '**Edit** on a task changes it. Admins can **Delete** one, or tap **Select** to clear several at once (the rows are cleared in the sheet, not removed).'],
       ],
     },
