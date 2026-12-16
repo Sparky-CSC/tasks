@@ -29,7 +29,7 @@ export default {
       title: 'Doing tasks',
       steps: [
         ['Find your work', 'The numbers at the top (Total, Completed, In progress, Pending) open a list of those tasks. Use **Search**, or **Filter** by priority, category, who made it, who it\'s assigned to, or due date. **Show completed** brings finished ones back.'],
-        ['Show more or less', 'Tap the **▾** arrow (or the title) on a task to fold it down to one line or open it back up. **Collapse all** in the toolbar folds every task; tap it again (**Expand all**) to open them. Your choice is remembered on that device.'],
+        ['Show more or less', 'Tasks start folded to one line. Tap the **▾** arrow (or the title) on a task to open it and see its details and buttons; tap again to fold it. **Expand all** in the toolbar opens every task, and **Collapse all** folds them again. Your choice is remembered on that device.'],
         ['Say you\'re on it', 'Tap **Working on it** on a task. It shows **In progress** so nobody doubles up.'],
         ['Check it off', 'Type your **initials** in the box on the right of the task, then tick its checkbox. Your initials and the date are saved with it, and anyone who asked to be emailed is told.'],
         ['Talk about it', '**Comments** opens the thread: type and tap **Send**. **Details** shows the task in full with its activity log: who worked on it and when.'],

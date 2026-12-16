@@ -644,7 +644,7 @@
         <input type="text" class="search-box" id="searchBox" placeholder="Search tasks" aria-label="Search tasks" oninput="applyFilters()"/>
         <button class="btn btn-success" onclick="openTaskModal()" id="createBtn" style="display:none;">New</button>
         <button class="btn toggle-section-btn" onclick="toggleFilters()"><span id="filterToggleIcon" aria-hidden="true">▾</span> Filter</button>
-        <button class="btn" id="collapseAllBtn" onclick="toggleCollapseAll()" title="Collapse or expand every task">Collapse all</button>
+        <button class="btn" id="collapseAllBtn" onclick="toggleCollapseAll()" title="Collapse or expand every task">Expand all</button>
         <button class="btn" onclick="openPrinterSettings()">Print</button>
         <button class="btn" onclick="loadTasks()">Refresh</button>
         <button class="btn btn-danger" id="bulkModeBtn" onclick="toggleBulkMode()" style="display:none">Select</button>
@@ -1737,11 +1737,12 @@ function isOverdue(dueStr){
 // ── Expand / collapse (remembered on this device) ──
 // collapseDefault is what "Collapse all"/"Expand all" set; collapseExceptions holds
 // tasks toggled one at a time against that default, so new tasks follow the default.
-let collapseDefault = localStorage.getItem('collapseDefault') === '1';
-let collapseExceptions = new Set((()=>{ try{ return JSON.parse(localStorage.getItem('collapseExceptions')||'[]'); }catch(e){ return []; } })());
+// Tasks start collapsed unless this device chose Expand all
+let collapseDefault = localStorage.getItem('tasksCollapsed') !== '0';
+let collapseExceptions = new Set((()=>{ try{ return JSON.parse(localStorage.getItem('tasksCollapseExceptions')||'[]'); }catch(e){ return []; } })());
 function saveCollapseState(){
-  localStorage.setItem('collapseDefault', collapseDefault ? '1' : '0');
-  localStorage.setItem('collapseExceptions', JSON.stringify([...collapseExceptions]));
+  localStorage.setItem('tasksCollapsed', collapseDefault ? '1' : '0');
+  localStorage.setItem('tasksCollapseExceptions', JSON.stringify([...collapseExceptions]));
 }
 function isCollapsed(id){ return collapseDefault !== collapseExceptions.has(String(id)); }
 function collapseBtn(t){
