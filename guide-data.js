@@ -30,6 +30,7 @@ export default {
       steps: [
         ['Find your work', 'The numbers at the top (Total, Completed, In progress, Pending) open a list of those tasks. Use **Search**, or **Filter** by priority, category, who made it, who it\'s assigned to, or due date. **Show completed** brings finished ones back.'],
         ['Show more or less', 'Tasks start folded to one line. Tap the **▾** arrow (or the title) on a task to open it and see its details and buttons; tap again to fold it. **Expand all** in the toolbar opens every task, and **Collapse all** folds them again. Your choice is remembered on that device.'],
+        ['See who has what', 'Tap **Mine** in the toolbar to see only the tasks assigned to you (the number is how many you have); tap it again to see everything. Tap a name after **Assigned to** on any task to see just that person\'s tasks. Under **Filter**, tick **Group by person** to list every task under the person it\'s assigned to.'],
         ['Say you\'re on it', 'Tap **Working on it** on a task. It shows **In progress** so nobody doubles up.'],
         ['Check it off', 'Type your **initials** in the box on the right of the task, then tick its checkbox. Your initials and the date are saved with it, and anyone who asked to be emailed is told.'],
         ['Talk about it', '**Comments** opens the thread: type and tap **Send**. **Details** shows the task in full with its activity log: who worked on it and when.'],

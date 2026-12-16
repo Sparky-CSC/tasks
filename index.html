@@ -184,6 +184,16 @@
       font-variant-numeric:tabular-nums;
     }
     .stat-label{font-size:.75em;color:var(--text-dim);margin-top:1px}
+    /* Compact strip: number and label on one line, to leave room for the toolbar */
+    .stats .stat-item{display:flex;align-items:baseline;justify-content:center;gap:6px;padding:6px 8px}
+    .stats .stat-number,.stats .stat-label{display:inline !important;margin:0}
+    .stats .stat-number{font-size:1.2em}
+    .stats .stat-label{white-space:nowrap}
+    @media (max-width:600px){
+      .stats .stat-item{flex-direction:column;align-items:center;gap:0;padding:5px 2px}
+      .stats .stat-number{font-size:1.1em;line-height:1.2}
+      .stats .stat-label{font-size:.68em}
+    }
     /* ── Action bar ── */
     .action-bar{
       padding:12px 16px;
@@ -322,6 +332,14 @@
     .category-badge{background:rgba(30,130,160,.2);color:var(--cat-text);border:1px solid rgba(30,130,160,.35)}
     .list-section-head{font-size:.72em;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);padding:10px 14px 6px;border-bottom:1px solid var(--border)}
     .list-section-head.first{color:var(--amber)}
+    .list-section-head.person{color:var(--offwhite);text-transform:none;letter-spacing:0;font-size:.85em;display:flex;align-items:baseline;gap:8px}
+    .list-section-head.person .count{color:var(--text-dim);font-weight:500;font-size:.9em}
+    .list-section-head.person.me{color:var(--amber)}
+    .view-note{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;font-size:.85em;color:var(--text);background:var(--surface-raised);border-bottom:1px solid var(--border)}
+    .view-note .btn{padding:4px 10px;font-size:.85em}
+    .person-link{background:none;border:none;padding:0;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px}
+    .person-link:hover{color:var(--amber)}
+    #myTasksBtn[aria-pressed="true"]{background:var(--amber);color:#16181c;border-color:var(--amber)}
     .order-btns{display:inline-flex;gap:2px;margin-left:auto}
     .order-btn{background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:4px;cursor:pointer;font-size:.8em;line-height:1;padding:4px 7px}
     .order-btn:hover:not(:disabled){border-color:var(--amber);color:var(--amber)}
@@ -490,7 +508,6 @@
       .todo-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
       .todo-actions .btn{width:100%;min-width:0;padding:7px 4px;font-size:.78em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .todo-item-right{margin-top:6px}
-      .stat-item{padding:10px 4px}
       .stats-tab{flex:1 1 calc(50% - 6px)}
       .modal-content{max-height:92vh;overflow-y:auto}
       #bulkBar{flex-wrap:wrap}
@@ -651,6 +668,7 @@
         <input type="text" class="search-box" id="searchBox" placeholder="Search tasks" aria-label="Search tasks" oninput="applyFilters()"/>
         <button class="btn btn-success" onclick="openTaskModal()" id="createBtn" style="display:none;">New</button>
         <button class="btn toggle-section-btn" onclick="toggleFilters()"><span id="filterToggleIcon" aria-hidden="true">▾</span> Filter</button>
+        <button class="btn" id="myTasksBtn" onclick="toggleMyTasks()" aria-pressed="false" title="Show only the tasks assigned to you" style="display:none">Mine</button>
         <button class="btn" id="collapseAllBtn" onclick="toggleCollapseAll()" title="Collapse or expand every task">Expand all</button>
         <button class="btn" onclick="openPrinterSettings()">Print</button>
         <button class="btn" onclick="loadTasks()">Refresh</button>
@@ -698,8 +716,15 @@
             Show completed
           </label>
         </div>
+        <div class="filter-group">
+          <label for="groupByPersonCb" style="cursor:pointer;display:flex;align-items:center;gap:6px">
+            <input type="checkbox" id="groupByPersonCb" onchange="setGroupByPerson(this.checked)" style="width:18px;height:18px;cursor:pointer">
+            Group by person
+          </label>
+        </div>
       </div>
 
+      <div id="viewNote" class="view-note" style="display:none"></div>
       <div class="todo-list" id="todoList">
         <div class="loading">Loading tasks from Google Sheets…</div>
       </div>
@@ -1574,9 +1599,11 @@ function populateFilters(){
   const creatorSelect=document.getElementById('creatorFilter');
   const categorySelect=document.getElementById('categoryFilter');
   const assignedSelect=document.getElementById('assignedFilter');
+  const keep=[creatorSelect.value, categorySelect.value, assignedSelect.value];
   creatorSelect.innerHTML='<option value="all">All</option>'+creators.map(c=>`<option value="${c}">${c}</option>`).join('');
   categorySelect.innerHTML='<option value="all">All</option>'+categories.map(c=>`<option value="${c}">${c}</option>`).join('');
   assignedSelect.innerHTML='<option value="all">All</option>'+assignees.map(a=>`<option value="${a}">${a}</option>`).join('');
+  [creatorSelect, categorySelect, assignedSelect].forEach((sel,i)=>{ if(keep[i] && [...sel.options].some(o=>o.value===keep[i])) sel.value=keep[i]; });
 }
 
 // Populate Category dropdown + AssignTo datalist in the Task Modal from Sheet data
@@ -1614,6 +1641,7 @@ function applyFilters(){
     if(cf!=='all' && t.category!==cf) return false;
     if(crf!=='all' && t.createdBy!==crf) return false;
     if(af!=='all' && t.assignedTo!==af) return false;
+    if(showMine && !isMine(t)) return false;
     if(df!=='all' && t.dueDate){
       const due=parseDue(t.dueDate); if(!due) return false;
       const today=new Date(); today.setHours(0,0,0,0);
@@ -1862,11 +1890,93 @@ function moveTask(id, dir){
 }
 function moveFirstTask(id, dir){ moveTask(id, dir); }
 
+// ── Who has what: "Mine", group by person, tap a name to see that person's tasks ──
+let showMine = localStorage.getItem('tasksMine') === '1';
+let groupByPerson = localStorage.getItem('tasksGroup') === '1';
+function myNames(){
+  if(!currentUser || KIOSK_NOAUTH) return [];
+  const email = (currentUser.email||'').toLowerCase();
+  const entry = (typeof usersList!=='undefined' && usersList) ? usersList.find(u=>u.email===email) : null;
+  return [currentUser.name, currentUser.given_name, entry && entry.name, entry && entry.lastName && (entry.name+' '+entry.lastName), email, email.split('@')[0]]
+    .map(x=>String(x||'').trim().toLowerCase()).filter(Boolean);
+}
+// "Sam", "Sam Lee", "sam@culver.edu" or "Sam, Alex" all count as Sam's
+function isMine(t){
+  const names = myNames(); if(!names.length || !t.assignedTo) return false;
+  const first = String(currentUser.given_name || String(currentUser.name||'').split(' ')[0] || '').toLowerCase();
+  return t.assignedTo.split(/\s*(?:,|&|\/|\band\b)\s*/i).map(x=>x.trim().toLowerCase()).filter(Boolean)
+    .some(a=>names.includes(a) || (first && a===first));
+}
+function toggleMyTasks(){
+  showMine = !showMine;
+  localStorage.setItem('tasksMine', showMine ? '1' : '0');
+  applyFilters();
+}
+function setGroupByPerson(on){
+  groupByPerson = !!on;
+  localStorage.setItem('tasksGroup', groupByPerson ? '1' : '0');
+  renderTasks();
+}
+function showPerson(name){
+  const sel = document.getElementById('assignedFilter');
+  if(![...sel.options].some(o=>o.value===name)) return;
+  sel.value = name; showMine = false; localStorage.setItem('tasksMine','0');
+  applyFilters();
+  document.getElementById('viewNote').scrollIntoView({ block:'nearest' });
+}
+function showEveryone(){
+  document.getElementById('assignedFilter').value = 'all';
+  showMine = false; localStorage.setItem('tasksMine','0');
+  applyFilters();
+}
+function updatePeopleUI(escD){
+  const mineBtn = document.getElementById('myTasksBtn');
+  const canMine = myNames().length > 0;
+  if(mineBtn){
+    mineBtn.style.display = canMine ? '' : 'none';
+    mineBtn.setAttribute('aria-pressed', String(showMine && canMine));
+    const n = canMine ? allTasks.filter(isMine).length : 0;
+    mineBtn.textContent = n ? `Mine (${n})` : 'Mine';
+  }
+  const cb = document.getElementById('groupByPersonCb'); if(cb) cb.checked = groupByPerson;
+  const note = document.getElementById('viewNote'); if(!note) return;
+  const af = document.getElementById('assignedFilter').value;
+  let msg = '';
+  if(showMine && canMine) msg = 'Showing the tasks assigned to you.';
+  else if(af !== 'all') msg = `Showing the tasks assigned to <strong>${escD(af)}</strong>.`;
+  note.innerHTML = msg ? `<span>${msg}</span><button type="button" class="btn" onclick="showEveryone()">Show everyone's</button>` : '';
+  note.style.display = msg ? 'flex' : 'none';
+}
+function personLink(name, escD){
+  return `<button type="button" class="person-link" onclick="event.stopPropagation();showPerson(this.dataset.name)" data-name="${escD(name)}" title="Show only ${escD(name)}'s tasks">${escD(name)}</button>`;
+}
+
 function renderTasks(){
   updateCollapseAllBtn();
   const list=document.getElementById('todoList');
-  if(tasks.length===0){ list.innerHTML='<div class="loading">No tasks here. Everything is done, or a filter is hiding the rest.</div>'; return; }
   const escD = v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  updatePeopleUI(escD);
+  if(tasks.length===0){ list.innerHTML = showMine && myNames().length
+      ? '<div class="loading">Nothing is assigned to you right now.</div>'
+      : '<div class="loading">No tasks here. Everything is done, or a filter is hiding the rest.</div>'; return; }
+  if(groupByPerson){
+    // One heading per person (as typed in "Assign to"); yours first, then A–Z, then unassigned
+    const groups = new Map();
+    tasks.forEach(t=>{ const k=(t.assignedTo||'').trim(); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(t); });
+    const keys = [...groups.keys()].sort((a,b)=>{
+      if(!a!==!b) return a ? -1 : 1;
+      const ma = groups.get(a).some(isMine), mb = groups.get(b).some(isMine);
+      if(ma!==mb) return ma ? -1 : 1;
+      return a.localeCompare(b, undefined, { sensitivity:'base' });
+    });
+    list.innerHTML = keys.map(k=>{
+      const g = groups.get(k), open = g.filter(t=>!t.completed).length;
+      const me = k && g.some(isMine);
+      return `<div class="list-section-head person${me?' me':''}" role="heading" aria-level="2">${k ? escD(k) : 'Unassigned'}${me?' (you)':''}<span class="count">${open} open${g.length>open?` · ${g.length-open} done`:''}</span></div>`
+        + g.map(t=>renderTaskCard(t, [], escD)).join('');
+    }).join('');
+    return;
+  }
   const firstIds = tasks.filter(isFirst).map(t=>t.id);
   const restIds = tasks.filter(t=>!t.completed && !isFirst(t)).map(t=>t.id);
   list.innerHTML = tasks.map((t,i)=>{
@@ -1898,7 +2008,7 @@ function renderTaskCard(t, sectionList, escD){
               <div class="todo-meta">
                 ${t.completedBy ? `<div class="meta-item">Completed by: <strong>${escD(t.completedBy)}</strong></div>`:''}
                 ${t.dateCompleted ? `<div class="meta-item">On: <strong>${escD(t.dateCompleted)}</strong></div>`:''}
-                ${t.assignedTo ? `<div class="meta-item">Assigned to: <strong>${t.assignedTo}</strong></div>`:''}
+                ${t.assignedTo ? `<div class="meta-item">Assigned to: ${personLink(t.assignedTo, escD)}</div>`:''}
               </div>
             </div>
           </div>
@@ -1931,7 +2041,7 @@ function renderTaskCard(t, sectionList, escD){
               ${t.description ? `<div class="todo-description">${t.description}</div>`:''}
               <div class="todo-meta">
                 ${t.createdBy ? `<div class="meta-item">Created by: <strong>${t.createdBy}</strong></div>` : ''}
-                ${t.assignedTo ? `<div class="meta-item">Assigned to: <strong>${t.assignedTo}</strong></div>`:''}
+                ${t.assignedTo ? `<div class="meta-item">Assigned to: ${personLink(t.assignedTo, escD)}</div>`:''}
                 ${dueDisp ? `<div class="meta-item">Due: <strong>${dueDisp}</strong></div>`:''}
                 ${comments.length>0 ? `<div class="meta-item">${comments.length} comment(s)</div>`:''}
               </div>
@@ -3484,6 +3594,10 @@ window.toggleCollapseAll=toggleCollapseAll;
 window.setFirstTask=setFirstTask;
 window.moveFirstTask=moveFirstTask;
 window.moveTask=moveTask;
+window.toggleMyTasks=toggleMyTasks;
+window.setGroupByPerson=setGroupByPerson;
+window.showPerson=showPerson;
+window.showEveryone=showEveryone;
 window.duplicateTask=duplicateTask;
 window.addComment=addComment;
 window.toggleFilters=toggleFilters;
