@@ -1404,6 +1404,7 @@ function onSignInSuccess(){
       const displayName = data.name || data.given_name || (data.email ? data.email.split('@')[0] : 'User');
       const picture = data.picture || '';
       currentUser = { ...data, name: displayName, picture };
+      mineOnSignIn = true;   // open on this person's own tasks once the list loads
 
       if(localStorage.getItem('rememberMe') === 'true' && data?.email){
         localStorage.setItem('loginHint', data.email.toLowerCase());
@@ -1577,6 +1578,13 @@ async function loadTasks(){
     allTasks = mappedTasks.filter(t=>t.task.trim() && !t.completed);
 
     allTasks.sort(compareTasks);
+
+    // Right after sign-in, start on "Mine" if anything is assigned to this person
+    if(mineOnSignIn){
+      mineOnSignIn = false;
+      showMine = allTasks.some(isMine);
+      localStorage.setItem('tasksMine', showMine ? '1' : '0');
+    }
 
     tasks=[...allTasks];
 
@@ -1892,6 +1900,7 @@ function moveFirstTask(id, dir){ moveTask(id, dir); }
 
 // ── Who has what: "Mine", group by person, tap a name to see that person's tasks ──
 let showMine = localStorage.getItem('tasksMine') === '1';
+var mineOnSignIn = false;
 let groupByPerson = localStorage.getItem('tasksGroup') === '1';
 function myNames(){
   if(!currentUser || KIOSK_NOAUTH) return [];
