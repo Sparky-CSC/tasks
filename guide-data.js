@@ -75,6 +75,7 @@ export default {
         ['Let people request', '**Show QR** puts up a code new crew can scan to sign in and ask to join.'],
         ['Add people yourself', 'Type an email, name, year and class, pick a **role**, then **Add**. To add a whole list, upload or paste it under **Import a user list** (columns: Email, Name, Role).'],
         ['Change a role', 'Pick a new role for someone in the users table.'],
+        ['Remove someone', 'Tap **Remove** on their row. They come off the list, and the Google Sheet stops being shared with them. The total above the table shows how many people are on the board, by role.'],
       ],
     },
   ],

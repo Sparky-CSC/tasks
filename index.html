@@ -1273,6 +1273,21 @@ async function shareSheetWith(email, role){
   }
   return true;
 }
+// Take a removed person off the sheet's sharing (never the owner)
+async function unshareSheetWith(email){
+  const tok = await ensureDriveToken();
+  const base = `https://www.googleapis.com/drive/v3/files/${SHEET_ID}/permissions`;
+  const r = await fetch(`${base}?supportsAllDrives=true&fields=permissions(id,emailAddress,role)&pageSize=100`, { headers:{ 'Authorization':'Bearer '+tok } });
+  const body = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(body?.error?.message || 'could not read the sheet\'s sharing');
+  const lc = String(email||'').toLowerCase();
+  const perm = (body.permissions||[]).find(p=>String(p.emailAddress||'').toLowerCase()===lc);
+  if(!perm) return 'not-shared';
+  if(perm.role === 'owner') return 'owner';
+  const d = await fetch(`${base}/${perm.id}?supportsAllDrives=true`, { method:'DELETE', headers:{ 'Authorization':'Bearer '+tok } });
+  if(!d.ok){ const b = await d.json().catch(()=>({})); throw new Error(b?.error?.message || 'Drive unsharing failed'); }
+  return 'removed';
+}
 function usersMsg(text, color){
   const el = document.getElementById('usersModalMsg');
   if(!el) return;
@@ -3837,7 +3852,17 @@ function toggleUsersExpand(){
 }
 window.toggleUsersExpand=toggleUsersExpand;
 
+function updateUsersTotal(){
+  const n = usersList.length;
+  const t = document.getElementById('usersTotal'); if(t) t.textContent = `(${n})`;
+  const line = document.getElementById('usersCountLine'); if(!line) return;
+  const by = r => usersList.filter(u=>u.role===r).length;
+  const parts = [['admin','admin'],['editor','editor'],['user','user'],['guest','guest']]
+    .map(([r,label])=>{ const c=by(r); return c ? `${c} ${label}${c===1?'':'s'}` : ''; }).filter(Boolean);
+  line.innerHTML = `<strong style="color:var(--text)">${n} ${n===1?'person':'people'}</strong>${parts.length ? ': '+parts.join(', ') : ''}`;
+}
 function renderUsersTable(){
+  updateUsersTotal();
   const tbody = document.getElementById('usersTableBody');
   // Update sortable header indicators
   ['name','email','role','year','lastName','classYear'].forEach(k=>{
@@ -4072,7 +4097,9 @@ async function importUsers(){
 async function removeUser(idx){
   const u=usersList[idx];
   if(!u) return;
-  if(!confirm(`Remove ${u.email} (${u.role}) from the users list?`)) return;
+  if(!confirm(`Remove ${u.email} (${u.role}) from the users list and stop sharing the Google Sheet with them?`)) return;
+  const driveReady = ensureDriveToken();   // open Google's prompt straight from the tap, if it's needed
+  driveReady.catch(()=>{});
   // Find and clear the row in the sheet
   try{
     // Re-read the full sheet to find the actual row number
@@ -4089,8 +4116,17 @@ async function removeUser(idx){
     }
     usersList.splice(idx,1);
     renderUsersTable();
-    document.getElementById('usersModalMsg').style.color='var(--ok-text)';
-    document.getElementById('usersModalMsg').textContent=`${u.email} removed.`;
+    usersMsg(`${u.email} removed. Taking them off the Google Sheet's sharing…`);
+    try{
+      await driveReady;
+      const res = await unshareSheetWith(u.email);
+      usersMsg(res==='owner' ? `${u.email} removed. They own the Google Sheet, so it stays shared with them.`
+             : res==='not-shared' ? `${u.email} removed. The sheet wasn't shared with them directly.`
+             : `${u.email} removed and no longer has the Google Sheet shared with them.`, 'var(--ok-text)');
+    }catch(err){
+      console.warn('Sheet unsharing failed:', err);
+      usersMsg(`${u.email} was removed, but the sheet could not be unshared automatically (${err.message}). Remove them from Share in Google Sheets.`, 'var(--warn-text)');
+    }
   }catch(err){
     document.getElementById('usersModalMsg').style.color='var(--bad-text)';
     document.getElementById('usersModalMsg').textContent='Error: '+(err?.result?.error?.message||err?.message||JSON.stringify(err));
@@ -4828,7 +4864,7 @@ window.addEventListener('appinstalled', () => {
   <div id="usersModal" class="modal" style="display:none">
     <div id="usersModalContent" class="modal-content" style="max-width:680px">
       <div class="modal-header">
-        <h3>Manage users</h3>
+        <h3>Manage users <span id="usersTotal" style="font-size:.8em;font-weight:500;color:var(--text-dim)"></span></h3>
         <div style="display:flex;align-items:center;gap:10px">
           <button id="usersExpandBtn" onclick="toggleUsersExpand()" title="Expand to full screen" style="background:none;border:none;color:var(--offwhite);font-size:.85rem;cursor:pointer;padding:2px 4px;line-height:1">Expand</button>
           <button type="button" class="close" onclick="closeUsersModal()" aria-label="Close">&times;</button>
@@ -4893,6 +4929,7 @@ window.addEventListener('appinstalled', () => {
       </div>
 
       <!-- Users table -->
+      <div id="usersCountLine" style="font-size:.85rem;color:var(--text-dim);margin:4px 0 6px"></div>
       <div id="usersTableWrap" style="max-height:340px;overflow-y:auto">
         <table style="width:100%;border-collapse:collapse;font-size:.88rem">
           <thead>
