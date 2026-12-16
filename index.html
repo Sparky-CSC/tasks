@@ -340,7 +340,7 @@
     .person-link{background:none;border:none;padding:0;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:2px}
     .person-link:hover{color:var(--amber)}
     #myTasksBtn[aria-pressed="true"]{background:var(--amber);color:#16181c;border-color:var(--amber)}
-    .order-btns{display:inline-flex;gap:2px;margin-left:auto}
+    .order-btns{display:inline-flex;gap:3px;margin-left:auto;flex-shrink:0;align-self:flex-start}
     .order-btn{background:var(--surface);border:1px solid var(--border);color:var(--text);border-radius:4px;cursor:pointer;font-size:.8em;line-height:1;padding:4px 7px}
     .order-btn:hover:not(:disabled){border-color:var(--amber);color:var(--amber)}
     .order-btn:disabled{opacity:.3;cursor:default}
@@ -496,9 +496,12 @@
       .header-right{flex-wrap:wrap;justify-content:flex-end}
     }
     @media (max-width:768px){
-      .header-right{flex-wrap:wrap;gap:6px}
-      .user-info{flex-wrap:wrap;gap:6px;min-width:0;flex:1}
-      #userName{flex:1 1 120px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      /* Phone header: one left-aligned row of controls that wraps as needed,
+         so Sign out stays next to the name and timer instead of on its own line */
+      .header-right{flex-wrap:wrap;gap:6px;justify-content:flex-start;align-items:center}
+      .user-info[style*="flex"]{display:contents !important}
+      #userName{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .view-note .btn{width:auto}
       .user-info .sign-out-btn{width:auto;padding:5px 8px}
       .action-bar{flex-direction:row;flex-wrap:wrap;gap:6px}
       .action-bar .search-box{flex:1 1 100%}
@@ -2042,10 +2045,6 @@ function renderTaskCard(t, sectionList, escD){
                 ${t.notify ? '<span class="badge notification-badge">Notify</span>':''}
                 ${overdue ? '<span class="badge overdue-badge">Overdue</span>':''}
                 ${t.status==='IN_PROGRESS' ? '<span class="badge" style="background:rgba(200,120,32,.2);color:var(--warn-text);border:1px solid rgba(200,120,32,.35)">In progress</span>':''}
-                ${isAdmin && sectionList.length>1 ? `<span class="order-btns">
-                  <button type="button" class="order-btn" aria-label="Move ${escD(t.task)} up" title="Move up" ${sectionList[0]===t.id?'disabled':''} onclick="event.stopPropagation();moveTask(${t.id},-1)">▲</button>
-                  <button type="button" class="order-btn" aria-label="Move ${escD(t.task)} down" title="Move down" ${sectionList[sectionList.length-1]===t.id?'disabled':''} onclick="event.stopPropagation();moveTask(${t.id},1)">▼</button>
-                </span>` : ''}
               </div>
               ${t.description ? `<div class="todo-description">${t.description}</div>`:''}
               <div class="todo-meta">
@@ -2076,6 +2075,10 @@ function renderTaskCard(t, sectionList, escD){
                 </div>
               </div>
             </div>
+            ${isAdmin && sectionList.length>1 ? `<span class="order-btns">
+                  <button type="button" class="order-btn" aria-label="Move ${escD(t.task)} up" title="Move up" ${sectionList[0]===t.id?'disabled':''} onclick="event.stopPropagation();moveTask(${t.id},-1)">▲</button>
+                  <button type="button" class="order-btn" aria-label="Move ${escD(t.task)} down" title="Move down" ${sectionList[sectionList.length-1]===t.id?'disabled':''} onclick="event.stopPropagation();moveTask(${t.id},1)">▼</button>
+                </span>` : ''}
           </div>
           <div class="todo-item-right">
             <input type="text" class="initials-input" aria-label="Your initials for ${escD(t.task)}" placeholder="Initials" maxlength="5" id="initials-${t.id}">
