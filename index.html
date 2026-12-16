@@ -1913,6 +1913,7 @@ function renderTaskCard(t, firstIds, escD){
                 <button class="btn btn-small" onclick="event.stopPropagation();showTaskDetail(${t.id})" title="View task details & activity log">Details${t.workers&&t.workers.length>0?` <span style="background:var(--accent);color:#fff;border-radius:9px;padding:1px 5px;font-size:.72rem">${t.workers.length}</span>`:''}</button>
                 ${isEditor ? `<button class="btn btn-small btn-info" onclick="openEditTask(${t.id})">Edit</button>` : ''}
                 ${isAdmin ? `<button class="btn btn-small" onclick="event.stopPropagation();setFirstTask(${t.id},${!isFirst(t)})" title="${isFirst(t)?'Take this task out of the Do this first section':'Put this task in the Do this first section at the top of the list'}">${isFirst(t)?'Not first':'Do first'}</button>` : ''}
+                ${isAdmin ? `<button class="btn btn-small" onclick="event.stopPropagation();duplicateTask(${t.id})" title="Make a new task with the same details">Duplicate</button>` : ''}
                 ${isAdmin ? `<button class="btn btn-small btn-danger" onclick="deleteTask(${t.id})">Delete</button>` : ''}
                 ${canComplete ? `<button class="btn btn-small ${t.status==='IN_PROGRESS'?'btn-warning':''}" onclick="markInProgress(${t.id})" title="Mark as In Progress">${t.status==='IN_PROGRESS'?'In progress':'Working on it'}</button>` : ''}
                 <button class="btn btn-small" onclick="toggleComments(${t.id})">Comments</button>
@@ -2223,6 +2224,19 @@ function openEditTask(taskId){
   }
   document.getElementById('taskReminderInterval').value = t.reminderInterval||60;
   document.getElementById('taskModal').style.display='block';
+}
+
+// Admins: open the New task form filled in from an existing task. Saving adds a new row;
+// comments, completion and work history are not copied.
+function duplicateTask(taskId){
+  if(!isAdmin) return alert('Only administrators can duplicate tasks.');
+  const t=allTasks.find(x=>x.id===taskId); if(!t) return;
+  openTaskModal();
+  openEditTask(taskId);
+  editingTaskId=null;
+  document.getElementById('modalTitle').textContent='Duplicate Task';
+  document.getElementById('taskTitle').value = t.task + ' (copy)';
+  const f=document.getElementById('taskTitle'); f.focus(); f.select();
 }
 
 function closeTaskModal(){
@@ -3443,6 +3457,7 @@ window.titleCollapseClick=titleCollapseClick;
 window.toggleCollapseAll=toggleCollapseAll;
 window.setFirstTask=setFirstTask;
 window.moveFirstTask=moveFirstTask;
+window.duplicateTask=duplicateTask;
 window.addComment=addComment;
 window.toggleFilters=toggleFilters;
 window.printReceipt=printReceipt;
