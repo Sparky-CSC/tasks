@@ -45,6 +45,7 @@ export default {
       steps: [
         ['Make a task', 'Tap **New** (or **+** at the bottom on a phone). A **title** and **priority** are required; add a description, category, due date and time if they help.'],
         ['Assign it', 'In **Assign to**, type a name or pick one from the list. The **reminder interval** (minutes) sets how often that person is reminded while it\'s in progress; **0** turns reminders off.'],
+        ['Schedule it for later', 'Fill in **Show on the list from** (a date, and a time if you like). The task stays off everyone\'s list until then and appears by itself at that time. Until it does, editors and admins see it at the bottom under **Scheduled**, where they can still edit it.'],
         ['Get told when it\'s done', 'Tick **Send email when task is completed** and add email addresses (press Enter after each).'],
         ['Attach files', 'Drawings, photos or cut lists, up to 5 MB each.'],
         ['Put tasks first (admins)', 'Open a task and tap **Do first** to move it into the **Do this first** section at the top of everyone\'s list. Use **Not first** to send it back to the regular list.'],

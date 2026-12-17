@@ -332,6 +332,9 @@
     .category-badge{background:rgba(30,130,160,.2);color:var(--cat-text);border:1px solid rgba(30,130,160,.35)}
     .list-section-head{font-size:.72em;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);padding:10px 14px 6px;border-bottom:1px solid var(--border)}
     .list-section-head.first{color:var(--amber)}
+    .list-section-head.scheduled{color:var(--info-text);text-transform:none;letter-spacing:0;font-size:.78em}
+    .scheduled-badge{background:rgba(100,152,200,.18);color:var(--info-text);border:1px solid rgba(100,152,200,.4);text-transform:none;letter-spacing:0}
+    .todo-item.is-scheduled{opacity:.75}
     .list-section-head.person{color:var(--offwhite);text-transform:none;letter-spacing:0;font-size:.85em;display:flex;align-items:baseline;gap:8px}
     .list-section-head.person .count{color:var(--text-dim);font-weight:500;font-size:.9em}
     .list-section-head.person.me{color:var(--amber)}
@@ -955,6 +958,18 @@
             </div>
           </div>
 
+          <div class="form-row">
+            <div class="form-group">
+              <label for="taskShowDate">Show on the list from (optional)</label>
+              <input type="date" id="taskShowDate"/>
+            </div>
+            <div class="form-group">
+              <label for="taskShowTime">At</label>
+              <input type="time" id="taskShowTime"/>
+            </div>
+          </div>
+          <small style="color:var(--text-dim);display:block;margin:-6px 0 12px">Leave blank to show it now. Until then only editors and admins see it, under Scheduled.</small>
+
           <!-- REPLACED: Select -> Input + Datalist for cross-device add & pick -->
           <div class="form-group">
             <label for="taskAssignedToInput">Assign to</label>
@@ -1157,6 +1172,7 @@ let refreshTimer = null;
 // app state
 let tasks = [];
 let allTasks = [];
+let scheduledTasks = [];  // open tasks whose "show from" time (col S) hasn't come yet
 let doneTasks = [];   // completed tasks, for the Completed / Total breakdown
 let notificationEmails = [];
 let uploadedFiles = [];
@@ -1563,7 +1579,7 @@ async function loadTasks(){
     const rows = KIOSK_NOAUTH
       ? ((await kioskApi('tasks')).rows || [])
       : ((await gapi.client.sheets.spreadsheets.values.get({
-          spreadsheetId: SHEET_ID, range: 'Untitled!A2:R'
+          spreadsheetId: SHEET_ID, range: 'Untitled!A2:S'
         })).result.values || []);
     if(KIOSK_NOAUTH) window._kioskCompletedCount = rows.filter(r=>r[6]==='TRUE').length;
     // Sheet columns: A=Task B=Description C=Priority D=DueDate E=DueTime
@@ -1571,6 +1587,7 @@ async function loadTasks(){
     //   K=NotificationEmails L=Category M=Comments N=ReminderInterval O=Status P=Workers
     //   Q=Order (admin-set place in the "Do This First" section; blank = not in it)
     //   R=Place (admin-set place in "Everything else"; blank = automatic order)
+    //   S=ShowAt (YYYY-MM-DDTHH:MM local; the task stays off the list until then)
     const mappedTasks = rows.map((row,idx)=>({
       id: idx+2,
       task: row[0]||'',
@@ -1590,10 +1607,15 @@ async function loadTasks(){
       workers: (()=>{ try{ return row[15] ? JSON.parse(row[15]) : []; }catch(e){ return []; } })(),
       order: parseInt(row[16])||0,
       rank: parseInt(row[17])||0,
+      showAt: row[18]||'',
       createdBy: ''
     }));
     doneTasks = mappedTasks.filter(t=>t.task.trim() && t.completed);
-    allTasks = mappedTasks.filter(t=>t.task.trim() && !t.completed);
+    const openTasks = mappedTasks.filter(t=>t.task.trim() && !t.completed);
+    const nowMs = Date.now();
+    openTasks.forEach(t=>{ t.scheduled = showAtMs(t) > nowMs; });
+    scheduledTasks = openTasks.filter(t=>t.scheduled).sort((a,b)=>showAtMs(a)-showAtMs(b));
+    allTasks = openTasks.filter(t=>!t.scheduled);
 
     allTasks.sort(compareTasks);
 
@@ -1660,7 +1682,8 @@ function applyFilters(){
   const df=document.getElementById('dueDateFilter').value;
 
   const showDone = !!document.getElementById('showCompletedCb')?.checked;
-  tasks = (showDone ? [...allTasks, ...doneTasks] : allTasks).filter(t=>{
+  const pool = [...allTasks, ...((isEditor && !showMine) ? scheduledTasks : []), ...(showDone ? doneTasks : [])];
+  tasks = pool.filter(t=>{
     if(t.completed && df==='overdue') return false;
     if(searchTerm && !t.task.toLowerCase().includes(searchTerm) && !t.description.toLowerCase().includes(searchTerm)) return false;
     if(pf!=='all' && t.priority!==pf) return false;
@@ -1691,6 +1714,8 @@ function applyFilters(){
   // open tasks in the usual order; completed ones after them, most recently finished first
   tasks.sort((a,b)=>{
     if(!!a.completed !== !!b.completed) return a.completed ? 1 : -1;
+    if(!!a.scheduled !== !!b.scheduled) return a.scheduled ? 1 : -1;
+    if(a.scheduled) return showAtMs(a)-showAtMs(b);
     if(a.completed) return String(b.dateCompleted).localeCompare(String(a.dateCompleted));
     return compareTasks(a,b);
   });
@@ -1779,7 +1804,29 @@ function showStatsTab(tab){
 
 // Task order: overdue first, then High > Medium > Low, then soonest due date
 // (no due date last), then alphabetical.
-function isFirst(t){ return !t.completed && t.order>0; }
+function isFirst(t){ return !t.completed && !t.scheduled && t.order>0; }
+// ── Scheduled tasks: hidden from the list until their "show from" date and time ──
+function showAtMs(t){
+  if(!t || !t.showAt) return 0;
+  const d = new Date(String(t.showAt).length<=10 ? t.showAt+'T00:00' : t.showAt);
+  return isNaN(d) ? 0 : d.getTime();
+}
+function fmtShowAt(t){
+  const d = new Date(showAtMs(t));
+  return d.toLocaleString(undefined,{ weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit' });
+}
+function findTask(fn){ return allTasks.find(fn) || scheduledTasks.find(fn); }
+// Every minute, move tasks whose time has come onto the list (no refresh needed)
+setInterval(()=>{
+  if(!scheduledTasks.length) return;
+  const now = Date.now();
+  const due = scheduledTasks.filter(t=>showAtMs(t) <= now);
+  if(!due.length) return;
+  due.forEach(t=>{ t.scheduled = false; });
+  scheduledTasks = scheduledTasks.filter(t=>t.scheduled);
+  allTasks.push(...due); allTasks.sort(compareTasks);
+  try{ populateFilters(); applyFilters(); updateStats(); }catch(e){}
+}, 60000);
 function compareTasks(a,b){
   // Admin-placed "Do This First" tasks lead, in the order the admin set
   const fa = isFirst(a), fb = isFirst(b);
@@ -1887,7 +1934,7 @@ async function saveTaskOrder(firstIds, restIds){
       spreadsheetId: SHEET_ID,
       resource: {
         valueInputOption: 'RAW',
-        data: [{ range:'Untitled!Q1:R1', values:[['Order','Place']] }]
+        data: [{ range:'Untitled!Q1:S1', values:[['Order','Place','ShowAt']] }]
           .concat(changed.map(c=>({ range:`Untitled!${c.col}${c.row}`, values:[[c.v ? c.v : '']] })))
       }
     });
@@ -1903,7 +1950,7 @@ function setFirstTask(id, on){
 }
 // Move a task one step past its visible neighbour in its section (filters respected)
 function moveTask(id, dir){
-  const t = allTasks.find(x=>x.id===id); if(!t) return;
+  const t = findTask(x=>x.id===id); if(!t) return;
   const first = isFirst(t);
   const visible = tasks.filter(x=>!x.completed && isFirst(x)===first).map(x=>x.id);
   const vi = visible.indexOf(id), nb = visible[vi+dir];
@@ -2010,9 +2057,10 @@ function renderTasks(){
     let head = '';
     if(firstIds.length){
       if(i===0 && isFirst(t)) head = '<div class="list-section-head first" role="heading" aria-level="2">Do this first</div>';
-      else if(!isFirst(t) && (i===0 || isFirst(tasks[i-1]))) head = '<div class="list-section-head" role="heading" aria-level="2">Everything else</div>';
+      else if(!isFirst(t) && !t.scheduled && !t.completed && (i===0 || isFirst(tasks[i-1]))) head = '<div class="list-section-head" role="heading" aria-level="2">Everything else</div>';
     }
-    return head + renderTaskCard(t, isFirst(t) ? firstIds : restIds, escD);
+    if(t.scheduled && (i===0 || !tasks[i-1].scheduled)) head = '<div class="list-section-head scheduled" role="heading" aria-level="2">Scheduled: not on the list yet (only editors and admins see these)</div>';
+    return head + renderTaskCard(t, t.scheduled ? [] : isFirst(t) ? firstIds : restIds, escD);
   }).join('');
 }
 
@@ -2046,7 +2094,7 @@ function renderTaskCard(t, sectionList, escD){
     const overdue = isOverdue(t.dueDate);
     const dueDisp = t.dueDate ? formatDueDisplay(t.dueDate) : '';
     return `
-      <div class="todo-item priority-${t.priority.toLowerCase()}${isCollapsed(t.id)?' collapsed':''}" data-id="${t.id}" onclick="bulkItemClick(event,${t.id})">
+      <div class="todo-item priority-${t.priority.toLowerCase()}${isCollapsed(t.id)?' collapsed':''}${t.scheduled?' is-scheduled':''}" data-id="${t.id}" onclick="bulkItemClick(event,${t.id})">
         <div class="todo-item-header">
           <div class="todo-item-left">
             <input type="checkbox" class="task-select-cb" aria-label="Select ${escD(t.task)}" data-task-id="${t.id}" onchange="bulkUpdateCount()" onclick="event.stopPropagation()">
@@ -2059,6 +2107,7 @@ function renderTaskCard(t, sectionList, escD){
                 ${t.category ? `<span class="badge category-badge">${t.category}</span>`:''}
                 ${t.notify ? '<span class="badge notification-badge">Notify</span>':''}
                 ${overdue ? '<span class="badge overdue-badge">Overdue</span>':''}
+                ${t.scheduled ? `<span class="badge scheduled-badge" title="Appears on everyone's list at this time">Shows ${escD(fmtShowAt(t))}</span>`:''}
                 ${t.status==='IN_PROGRESS' ? '<span class="badge" style="background:rgba(200,120,32,.2);color:var(--warn-text);border:1px solid rgba(200,120,32,.35)">In progress</span>':''}
               </div>
               ${t.description ? `<div class="todo-description">${t.description}</div>`:''}
@@ -2113,7 +2162,7 @@ async function toggleTask(taskId){
     return;
   }
   const today=new Date().toISOString().split('T')[0];
-  const task=allTasks.find(t=>t.id===taskId);
+  const task=findTask(t=>t.id===taskId);
   try{
     // Log worker entry in col P
     const workers = task ? [...(task.workers||[])] : [];
@@ -2137,7 +2186,7 @@ async function toggleTask(taskId){
     }
     if(task && task.notify && task.notificationEmails) sendNotification(task, initials, today);
     if(task){ doneTasks.push({ ...task, completed:true, completedBy:initials, dateCompleted:today }); if(KIOSK_NOAUTH) window._kioskCompletedCount=(window._kioskCompletedCount||0)+1; }
-    const idx=allTasks.findIndex(t=>t.id===taskId); if(idx!==-1) allTasks.splice(idx,1);
+    const idx=allTasks.findIndex(t=>t.id===taskId); if(idx!==-1) allTasks.splice(idx,1); scheduledTasks=scheduledTasks.filter(t=>t.id!==taskId);
     const item=document.querySelector(`[data-id="${taskId}"]`);
     item.style.background='#2E7D32'; item.style.color='#fff';
     const msg=document.createElement('div'); msg.className='success'; msg.textContent='Task completed. Removed from list.'+(task && task.notify ? ' Notifications sent.':'');
@@ -2149,7 +2198,7 @@ async function toggleTask(taskId){
   }
 }
 function showTaskDetail(taskId){
-  const task = allTasks.find(t=>t.id===taskId);
+  const task = findTask(t=>t.id===taskId);
   if(!task) return;
   const modal = document.getElementById('taskDetailModal');
   const workers = task.workers || [];
@@ -2212,7 +2261,7 @@ function sendNotification(task,completedBy,dateCompleted){
 }
 
 async function markInProgress(taskId){
-  const task = allTasks.find(t=>t.id===taskId);
+  const task = findTask(t=>t.id===taskId);
   if(!task) return;
   const newStatus = task.status==='IN_PROGRESS' ? '' : 'IN_PROGRESS';
   if(KIOSK_NOAUTH){
@@ -2270,7 +2319,7 @@ function scheduleRemindersForTask(task){
   if(intervalMs <= 0) return;
 
   reminderTimers[task.id] = setInterval(async ()=>{
-    const stillTask = allTasks.find(t=>t.id===task.id);
+    const stillTask = findTask(t=>t.id===task.id);
     if(!stillTask || stillTask.status !== 'IN_PROGRESS'){
       clearInterval(reminderTimers[task.id]); return;
     }
@@ -2310,7 +2359,7 @@ async function reminderComplete(taskId){
   const initials = prompt('Enter your initials to mark complete:');
   if(!initials) return;
   const today = new Date().toISOString().split('T')[0];
-  const task = allTasks.find(t=>t.id===taskId);
+  const task = findTask(t=>t.id===taskId);
   try{
     await gapi.client.sheets.spreadsheets.values.update({
       spreadsheetId:SHEET_ID, range:`Untitled!G${taskId}:O${taskId}`, valueInputOption:'RAW',
@@ -2327,7 +2376,7 @@ async function reminderComplete(taskId){
       });
       task.workers = workers;
     }
-    const idx=allTasks.findIndex(t=>t.id===taskId); if(idx!==-1) allTasks.splice(idx,1);
+    const idx=allTasks.findIndex(t=>t.id===taskId); if(idx!==-1) allTasks.splice(idx,1); scheduledTasks=scheduledTasks.filter(t=>t.id!==taskId);
     renderTasks(); updateStats();
   }catch(err){ alert('Error: '+(err?.result?.error?.message||err?.message||JSON.stringify(err))); }
 }
@@ -2355,7 +2404,7 @@ function openTaskModal(){
 
 function openEditTask(taskId){
   if(!isEditor) return alert('Editors and admins can edit tasks.');
-  const t=allTasks.find(x=>x.id===taskId); if(!t) return;
+  const t=findTask(x=>x.id===taskId); if(!t) return;
 
   editingTaskId=taskId;
   document.getElementById('modalTitle').textContent='Edit Task';
@@ -2386,6 +2435,9 @@ function openEditTask(taskId){
     document.getElementById('emailInputGroup').classList.add('active'); renderEmailTags();
   }
   document.getElementById('taskReminderInterval').value = t.reminderInterval||60;
+  const [sd, st] = String(t.showAt||'').split('T');
+  document.getElementById('taskShowDate').value = sd || '';
+  document.getElementById('taskShowTime').value = (st||'').slice(0,5);
   document.getElementById('taskModal').style.display='block';
 }
 
@@ -2393,7 +2445,7 @@ function openEditTask(taskId){
 // comments, completion and work history are not copied.
 function duplicateTask(taskId){
   if(!isAdmin) return alert('Only administrators can duplicate tasks.');
-  const t=allTasks.find(x=>x.id===taskId); if(!t) return;
+  const t=findTask(x=>x.id===taskId); if(!t) return;
   openTaskModal();
   openEditTask(taskId);
   editingTaskId=null;
@@ -2426,6 +2478,11 @@ async function saveTask(e){
   const emails=notificationEmails.join(',');
 
   if(!title) return alert('Please enter a task title.');
+  const showDate=document.getElementById('taskShowDate').value;
+  const showTime=document.getElementById('taskShowTime').value;
+  if(showTime && !showDate) return alert('Pick a date for "Show on the list from", or clear the time.');
+  const showAt = showDate ? showDate+'T'+(showTime||'00:00') : '';
+  if(showAt){ try{ await gapi.client.sheets.spreadsheets.values.update({ spreadsheetId:SHEET_ID, range:'Untitled!S1', valueInputOption:'RAW', resource:{ values:[['ShowAt']] } }); }catch(e){} }
 
   const reminderMins = parseInt(document.getElementById('taskReminderInterval')?.value)||60;
   // Sheet columns A–O: Task, Description, Priority, DueDate, DueTime,
@@ -2439,17 +2496,30 @@ async function saveTask(e){
 
   try{
     if(editingTaskId){
-      const existing = allTasks.find(t=>t.id===editingTaskId);
+      const existing = findTask(t=>t.id===editingTaskId);
       await gapi.client.sheets.spreadsheets.values.update({
         spreadsheetId:SHEET_ID, range:`Untitled!A${editingTaskId}:O${editingTaskId}`, valueInputOption:'RAW',
         resource:{ values:[rowData(taskComments[editingTaskId]||'', existing?.status||'')] }
       });
+      if(showAt || existing?.showAt){
+        await gapi.client.sheets.spreadsheets.values.update({
+          spreadsheetId:SHEET_ID, range:`Untitled!S${editingTaskId}`, valueInputOption:'RAW',
+          resource:{ values:[[showAt]] }
+        });
+      }
     }else{
-      await gapi.client.sheets.spreadsheets.values.append({
+      const ap = await gapi.client.sheets.spreadsheets.values.append({
         spreadsheetId:SHEET_ID, range:'Untitled!A:O', valueInputOption:'RAW',
         insertDataOption:'INSERT_ROWS',
         resource:{ values:[rowData('')] }
       });
+      if(showAt){
+        const m = String(ap?.result?.updates?.updatedRange||'').match(/!A(\d+)/);
+        if(m) await gapi.client.sheets.spreadsheets.values.update({
+          spreadsheetId:SHEET_ID, range:`Untitled!S${m[1]}`, valueInputOption:'RAW',
+          resource:{ values:[[showAt]] }
+        });
+      }
     }
     const list=document.getElementById('todoList');
     const msg=document.createElement('div'); msg.className='success'; msg.textContent=editingTaskId?'Task updated.':'Task created.';
@@ -2500,8 +2570,8 @@ async function deleteTask(taskId){
   if(!confirm('Are you sure you want to delete this task?')) return;
   try{
     await gapi.client.sheets.spreadsheets.values.update({
-      spreadsheetId:SHEET_ID, range:`Untitled!A${taskId}:R${taskId}`, valueInputOption:'RAW',
-      resource:{ values:[['','','','','','','','','','','','','','','','','','']] }
+      spreadsheetId:SHEET_ID, range:`Untitled!A${taskId}:S${taskId}`, valueInputOption:'RAW',
+      resource:{ values:[['','','','','','','','','','','','','','','','','','','']] }
     });
     const list=document.getElementById('todoList'); const msg=document.createElement('div');
     msg.className='success'; msg.textContent='Task deleted.'; list.insertBefore(msg,list.firstChild);
@@ -2516,7 +2586,7 @@ function toggleComments(taskId){
 
 async function addComment(taskId){
   const input=document.getElementById(`comment-input-${taskId}`); const text=input.value.trim(); if(!text) return;
-  const t=allTasks.find(x=>x.id===taskId); if(!t) return;
+  const t=findTask(x=>x.id===taskId); if(!t) return;
   let comments=[]; try{ comments=t.comments?JSON.parse(t.comments):[]; }catch(e){ comments=[]; } comments.push({author:currentUser.name,text,date:new Date().toISOString()});
   try{
     await gapi.client.sheets.spreadsheets.values.update({
@@ -2995,7 +3065,7 @@ function buildSingleReceiptData(t){
 }
 
 async function printSingleTask(taskId){
-  const t = allTasks.find(x=>x.id===taskId) || tasks.find(x=>x.id===taskId);
+  const t = findTask(x=>x.id===taskId) || tasks.find(x=>x.id===taskId);
   if(!t){ alert('That task is no longer on the list. Refresh and try again.'); return; }
   applyKioskPrinterDefaults();
   let s={}; try{ s=JSON.parse(localStorage.getItem('printerSettings')||'{}'); }catch(e){}
@@ -3133,9 +3203,9 @@ async function bulkDeleteSelected(){
     try{
       await gapi.client.sheets.spreadsheets.values.update({
         spreadsheetId:SHEET_ID,
-        range:`Untitled!A${taskId}:R${taskId}`,
+        range:`Untitled!A${taskId}:S${taskId}`,
         valueInputOption:'RAW',
-        resource:{ values:[['','','','','','','','','','','','','','','','','','']] }
+        resource:{ values:[['','','','','','','','','','','','','','','','','','','']] }
       });
     }catch(err){ errors.push(taskId); }
   }
