@@ -17,6 +17,7 @@ The text is in `guide-data.js`, shown by `shop-guide.js`. After editing it, run 
 
 - Tasks start folded to one line: tap the arrow or title to open one, or **Expand all** / **Collapse all**.
 - After sign-in the list opens on **Mine** (tasks assigned to you). Tap a name to see that person's tasks, or tick **Group by person** under Filter.
+- Tasks sort by due date, then priority. **Assign to** is a dropdown of people, and a task can have several (stored as "Sam, Alex").
 - Editors can schedule a task with **Show on the list from**: it stays hidden from the crew until that date and time.
 - Admins can put tasks in a **Do this first** section, move tasks up or down with the arrows, and **Duplicate** a task.
 - Admins manage people under **Users**: approving shares the Google Sheet, **Remove** unshares it, and the total is shown by role.

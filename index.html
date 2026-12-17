@@ -332,6 +332,11 @@
     .category-badge{background:rgba(30,130,160,.2);color:var(--cat-text);border:1px solid rgba(30,130,160,.35)}
     .list-section-head{font-size:.72em;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);padding:10px 14px 6px;border-bottom:1px solid var(--border)}
     .list-section-head.first{color:var(--amber)}
+    .assign-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+    .assign-chips:empty{display:none}
+    .assign-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:14px;background:var(--surface-raised);border:1px solid var(--border);font-size:.88em}
+    .assign-chip button{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:1.1em;line-height:1;padding:2px 6px;border-radius:10px;min-height:0}
+    .assign-chip button:hover{color:var(--bad-text)}
     .list-section-head.scheduled{color:var(--info-text);text-transform:none;letter-spacing:0;font-size:.78em}
     .scheduled-badge{background:rgba(100,152,200,.18);color:var(--info-text);border:1px solid rgba(100,152,200,.4);text-transform:none;letter-spacing:0}
     .todo-item.is-scheduled{opacity:.75}
@@ -972,9 +977,12 @@
 
           <!-- REPLACED: Select -> Input + Datalist for cross-device add & pick -->
           <div class="form-group">
-            <label for="taskAssignedToInput">Assign to</label>
-            <input type="text" id="taskAssignedToInput" list="assignList" placeholder="Type a name or pick"/>
+            <label for="assignPicker">Assign to</label>
+            <div id="assignChips" class="assign-chips" aria-live="polite"></div>
+            <select id="assignPicker" onchange="pickAssignee(this)"></select>
+            <input type="hidden" id="taskAssignedToInput"/>
             <datalist id="assignList"></datalist>
+            <small style="color:var(--text-dim);display:block;margin-top:4px">Pick one or more people. Tap × to take someone off.</small>
           </div>
 
           <div class="form-group">
@@ -1207,6 +1215,15 @@ function formatDueDisplay(dueStr){
   return dueStr.includes('T') ? d.toLocaleString() : d.toLocaleDateString();
 }
 function uniqueNonEmpty(list){ return [...new Set(list.filter(Boolean))]; }
+const byName = (a,b)=>String(a).localeCompare(String(b), undefined, { sensitivity:'base' });
+// A task can be assigned to several people: "Sam, Alex" (also & / and)
+function splitNames(str){ return String(str||'').split(/\s*(?:,|&|\/|\band\b)\s*/i).map(x=>x.trim()).filter(Boolean); }
+function assigneesOf(t){ return splitNames(t && t.assignedTo); }
+function allAssignees(){
+  const seen = new Map();
+  allTasks.concat(typeof scheduledTasks!=='undefined'?scheduledTasks:[]).forEach(t=>assigneesOf(t).forEach(n=>{ const k=n.toLowerCase(); if(!seen.has(k)) seen.set(k,n); }));
+  return [...seen.values()].sort(byName);
+}
 function toggleMobileFab(show){
   const fab = document.getElementById('mobileCreateFab');
   if (!fab) return;
@@ -1641,9 +1658,9 @@ async function loadTasks(){
 }
 
 function populateFilters(){
-  const creators=uniqueNonEmpty(allTasks.map(t=>t.createdBy));
-  const categories=uniqueNonEmpty(allTasks.map(t=>t.category));
-  const assignees=uniqueNonEmpty(allTasks.map(t=>t.assignedTo));
+  const creators=uniqueNonEmpty(allTasks.map(t=>t.createdBy)).sort(byName);
+  const categories=uniqueNonEmpty(allTasks.map(t=>t.category)).sort(byName);
+  const assignees=allAssignees();
   const creatorSelect=document.getElementById('creatorFilter');
   const categorySelect=document.getElementById('categoryFilter');
   const assignedSelect=document.getElementById('assignedFilter');
@@ -1659,19 +1676,51 @@ function populateFormLists(selected = {}){
   const categories=uniqueNonEmpty(allTasks.map(t=>t.category));
   const assignees=uniqueNonEmpty(allTasks.map(t=>t.assignedTo));
 
-  // Category select
+  // Category select (A–Z), with a way to start a new category
   const catSel = document.getElementById('taskCategorySelect');
-  catSel.innerHTML = '<option value="">(none)</option>' + categories.map(c=>`<option value="${c}">${c}</option>`).join('');
-  if(selected.category) catSel.value = selected.category;
+  const cats = categories.slice().sort(byName);
+  if(selected.category && !cats.includes(selected.category)) cats.push(selected.category);
+  catSel.innerHTML = '<option value="">(none)</option>' + cats.map(c=>`<option value="${escAttr(c)}">${escAttr(c)}</option>`).join('') + '<option value="__new">+ New category…</option>';
+  catSel.value = selected.category || '';
+  catSel.onchange = ()=>{
+    if(catSel.value!=='__new') return;
+    const name = (prompt('New category name:')||'').trim();
+    if(!name){ catSel.value=''; return; }
+    if(![...catSel.options].some(o=>o.value===name)){ const o=new Option(name,name); catSel.insertBefore(o, catSel.lastElementChild); }
+    catSel.value = name;
+  };
 
-  // Assign To datalist
-  const dl = document.getElementById('assignList');
-  dl.innerHTML = assignees.map(a => `<option value="${a}"></option>`).join('');
-
-  // If editing with a value, set input value
-  const asgInput = document.getElementById('taskAssignedToInput');
-  if(selected.assignedTo) asgInput.value = selected.assignedTo;
+  // Assign to: people from the Users list plus anyone already assigned, A–Z
+  assignSelected = splitNames(selected.assignedTo||'');
+  renderAssignPicker();
 }
+
+function escAttr(v){ return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+let assignSelected = [];
+function peopleChoices(){
+  const seen = new Map();
+  const add = n=>{ n=String(n||'').trim(); if(n && !seen.has(n.toLowerCase())) seen.set(n.toLowerCase(), n); };
+  (usersList||[]).filter(u=>u.role!=='guest').forEach(u=>add([u.name, u.lastName].filter(Boolean).join(' ') || u.email));
+  allAssignees().forEach(add);
+  return [...seen.values()].sort(byName);
+}
+function renderAssignPicker(){
+  const chips = document.getElementById('assignChips'), sel = document.getElementById('assignPicker');
+  document.getElementById('taskAssignedToInput').value = assignSelected.join(', ');
+  chips.innerHTML = assignSelected.map((n,i)=>`<span class="assign-chip">${escAttr(n)}<button type="button" aria-label="Remove ${escAttr(n)}" onclick="unpickAssignee(${i})">×</button></span>`).join('');
+  const taken = new Set(assignSelected.map(n=>n.toLowerCase()));
+  const opts = peopleChoices().filter(n=>!taken.has(n.toLowerCase()));
+  sel.innerHTML = `<option value="">${assignSelected.length ? 'Add another person…' : 'Pick a person…'}</option>`
+    + opts.map(n=>`<option value="${escAttr(n)}">${escAttr(n)}</option>`).join('')
+    + '<option value="__other">Someone not listed…</option>';
+}
+function pickAssignee(sel){
+  let v = sel.value;
+  if(v==='__other') v = (prompt('Name of the person:')||'').trim();
+  if(v && !assignSelected.some(n=>n.toLowerCase()===v.toLowerCase())) assignSelected.push(v);
+  renderAssignPicker();
+}
+function unpickAssignee(i){ assignSelected.splice(i,1); renderAssignPicker(); }
 
 function applyFilters(){
   const searchTerm=(document.getElementById('searchBox').value||'').toLowerCase();
@@ -1689,7 +1738,7 @@ function applyFilters(){
     if(pf!=='all' && t.priority!==pf) return false;
     if(cf!=='all' && t.category!==cf) return false;
     if(crf!=='all' && t.createdBy!==crf) return false;
-    if(af!=='all' && t.assignedTo!==af) return false;
+    if(af!=='all' && !assigneesOf(t).some(n=>n.toLowerCase()===af.toLowerCase())) return false;
     if(showMine && !isMine(t)) return false;
     if(df!=='all' && t.dueDate){
       const due=parseDue(t.dueDate); if(!due) return false;
@@ -1838,15 +1887,18 @@ function compareTasks(a,b){
     if((ra>0)!==(rb>0)) return ra>0 ? -1 : 1;
     if(ra && ra!==rb) return ra-rb;
   }
-  const oa = isOverdue(a.dueDate) ? 0 : 1, ob = isOverdue(b.dueDate) ? 0 : 1;
-  if(oa!==ob) return oa-ob;
+  // Automatic order: due date first (earliest, so overdue leads; no date last), then priority
+  const da = parseDue(a.dueDate), db = parseDue(b.dueDate);
+  if(da && !db) return -1;
+  if(db && !da) return 1;
+  if(da && db){
+    const day = d=>new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    if(day(da)!==day(db)) return day(da)-day(db);
+  }
   const order = {High:1, Medium:2, Low:3};
   const p = (order[a.priority]||2)-(order[b.priority]||2);
   if(p!==0) return p;
-  const da = parseDue(a.dueDate), db = parseDue(b.dueDate);
   if(da && db && da-db!==0) return da-db;
-  if(da && !db) return -1;
-  if(db && !da) return 1;
   return String(a.task||'').localeCompare(String(b.task||''));
 }
 
@@ -1978,7 +2030,7 @@ function myNames(){
 function isMine(t){
   const names = myNames(); if(!names.length || !t.assignedTo) return false;
   const first = String(currentUser.given_name || String(currentUser.name||'').split(' ')[0] || '').toLowerCase();
-  return t.assignedTo.split(/\s*(?:,|&|\/|\band\b)\s*/i).map(x=>x.trim().toLowerCase()).filter(Boolean)
+  return assigneesOf(t).map(x=>x.toLowerCase())
     .some(a=>names.includes(a) || (first && a===first));
 }
 function toggleMyTasks(){
@@ -2036,7 +2088,7 @@ function renderTasks(){
   if(groupByPerson){
     // One heading per person (as typed in "Assign to"); yours first, then A–Z, then unassigned
     const groups = new Map();
-    tasks.forEach(t=>{ const k=(t.assignedTo||'').trim(); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(t); });
+    tasks.forEach(t=>{ const ks = assigneesOf(t); (ks.length?ks:['']).forEach(k=>{ const key=[...groups.keys()].find(g=>g.toLowerCase()===k.toLowerCase()) ?? k; if(!groups.has(key)) groups.set(key,[]); groups.get(key).push(t); }); });
     const keys = [...groups.keys()].sort((a,b)=>{
       if(!a!==!b) return a ? -1 : 1;
       const ma = groups.get(a).some(isMine), mb = groups.get(b).some(isMine);
@@ -2083,7 +2135,7 @@ function renderTaskCard(t, sectionList, escD){
               <div class="todo-meta">
                 ${t.completedBy ? `<div class="meta-item">Completed by: <strong>${escD(t.completedBy)}</strong></div>`:''}
                 ${t.dateCompleted ? `<div class="meta-item">On: <strong>${escD(t.dateCompleted)}</strong></div>`:''}
-                ${t.assignedTo ? `<div class="meta-item">Assigned to: ${personLink(t.assignedTo, escD)}</div>`:''}
+                ${t.assignedTo ? `<div class="meta-item">Assigned to: ${assigneesOf(t).map(n=>personLink(n, escD)).join(', ')}</div>`:''}
               </div>
             </div>
           </div>
@@ -2113,7 +2165,7 @@ function renderTaskCard(t, sectionList, escD){
               ${t.description ? `<div class="todo-description">${t.description}</div>`:''}
               <div class="todo-meta">
                 ${t.createdBy ? `<div class="meta-item">Created by: <strong>${t.createdBy}</strong></div>` : ''}
-                ${t.assignedTo ? `<div class="meta-item">Assigned to: ${personLink(t.assignedTo, escD)}</div>`:''}
+                ${t.assignedTo ? `<div class="meta-item">Assigned to: ${assigneesOf(t).map(n=>personLink(n, escD)).join(', ')}</div>`:''}
                 ${dueDisp ? `<div class="meta-item">Due: <strong>${dueDisp}</strong></div>`:''}
                 ${comments.length>0 ? `<div class="meta-item">${comments.length} comment(s)</div>`:''}
               </div>
@@ -3695,6 +3747,8 @@ window.toggleMyTasks=toggleMyTasks;
 window.setGroupByPerson=setGroupByPerson;
 window.showPerson=showPerson;
 window.showEveryone=showEveryone;
+window.pickAssignee=pickAssignee;
+window.unpickAssignee=unpickAssignee;
 window.duplicateTask=duplicateTask;
 window.addComment=addComment;
 window.toggleFilters=toggleFilters;
